@@ -74,15 +74,18 @@ final class GameplaySmoke {
         checkpoint();
         Intent intent=new Intent(Intent.ACTION_MAIN).setClassName(instrumentation.getTargetContext(),"com.dpsmpx.lethalmetal.MainActivity");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        long bootStart=SystemClock.elapsedRealtime();
         Activity activity=instrumentation.startActivitySync(intent);
         try{
             check(RuntimeBridge.screen instanceof GameScreen,"legacy screen not attached");
             GameScreen game=(GameScreen)RuntimeBridge.screen;
-            long bootStart=SystemClock.elapsedRealtime();
             screen(game,GameScreen.GS_MAIN_MENU);
-            check(SystemClock.elapsedRealtime()-bootStart<6000,"startup must not retain old splash delays");
+            long bootMs=SystemClock.elapsedRealtime()-bootStart;
+            check(bootMs<6000,"startup must not retain old splash delays: "+bootMs+"ms");
+            System.out.println("QA startup_ms="+bootMs);
             waitFrames(game,8);
             verifyLayout(instrumentation,activity);
+            RuntimeTimingScenarios.run(instrumentation,activity,game,bootMs);
             // Options, help and credits via the original menu state machine.
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_OPTIONS_MENU);
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);

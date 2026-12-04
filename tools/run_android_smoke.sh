@@ -3,7 +3,7 @@ set -euo pipefail
 mkdir -p qa-runtime
 collect() {
   adb logcat -d -t 3000 > qa-runtime/logcat.txt || true
-  for file in replay.csv start.png movement.png end.png; do
+  for file in timing.csv replay.csv start.png movement.png end.png; do
     if ! adb exec-out run-as com.dpsmpx.lethalmetal cat "files/qa-session/$file" > "qa-runtime/$file"; then
       rm -f "qa-runtime/$file"
     fi

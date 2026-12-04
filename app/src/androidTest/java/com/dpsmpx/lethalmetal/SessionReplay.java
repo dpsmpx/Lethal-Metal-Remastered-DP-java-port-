@@ -39,14 +39,14 @@ final class SessionReplay {
     private static void record(PrintWriter out,GameScreen g,String stage,int key){
         long pos=g.getPublishedPosition();
         int stats=g.getPublishedStats();
-        out.println(stage+","+key+","+g.getFrameCount()+","+g.getPublishedScreen()+","+(int)(pos>>32)+","+(int)pos+","+(stats>>16)+","+(stats&65535));
+        out.println(SystemClock.elapsedRealtime()+","+stage+","+key+","+g.getFrameCount()+","+g.getPublishedScreen()+","+(int)(pos>>32)+","+(int)pos+","+(stats>>16)+","+(stats&65535));
         out.flush();
     }
     static void run(Instrumentation ins,Activity activity,GameScreen game)throws Exception{
         File dir=new File(ins.getTargetContext().getFilesDir(),"qa-session");
         check(dir.isDirectory()||dir.mkdirs(),"QA directory");
         try(PrintWriter out=new PrintWriter(new File(dir,"replay.csv"),"UTF-8")){
-            out.println("stage,key,frame,screen,x,y,hp,ammo");
+            out.println("elapsed_ms,stage,key,frame,screen,x,y,hp,ammo");
             frames(game,9);
             check(game.getPublishedScreen()==GameScreen.GS_GAME,"replay start");
             long first=game.getPublishedPosition();
