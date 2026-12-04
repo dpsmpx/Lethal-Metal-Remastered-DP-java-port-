@@ -311,6 +311,11 @@ for original in (src / "src/java/Nokia3510i_ref").rglob("*.java"):
     if original.name == "CObjAIShooter.java":
         assert source.count("System.currentTimeMillis()") == 7
         source = source.replace("System.currentTimeMillis()", "com.dpsmpx.lethalmetal.LegacyAiClock.now()")
+    if original.name == "GameScreen.java":
+        # Reference screen is driven synchronously by the test APK, not a second
+        # background MIDlet loop. No changes to its paint or menu action methods.
+        assert source.count("new Thread(this).start();") == 1
+        source = source.replace("new Thread(this).start();", "/* test-owned screen stepping */")
     target = reference / "reference" / original.relative_to(src / "src/java/Nokia3510i_ref")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(source, encoding="utf-8")
