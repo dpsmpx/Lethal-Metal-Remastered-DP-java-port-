@@ -54,3 +54,5 @@ Rapidly slide left/right and roll between simulation ticks; the latest direction
 Check the 0-key context label while near an item (including full health/ammo), a call terminal and a lift before/during a ride. Verify a quick release/repress registers as a fresh action, but keeping the key held does not trigger repeated lift departures.
 
 When a needed pickup and a usable terminal overlap, the USE label prioritizes the pickup (unless already riding a lift). After collecting, the next distinct press can call the lift. A full item does not block another available interaction.
+
+Test quick left/right reversals while walking or running, restart movement while braking, and press directional jump directly from a run. The original jump preparation and recovery animations must still play; airborne and damage recovery cannot be bypassed by repeated direction taps.

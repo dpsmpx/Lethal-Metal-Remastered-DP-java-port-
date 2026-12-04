@@ -102,6 +102,42 @@ def modernize(name, s):
       return;
     }
     mUseHeld = false;""")
+        # Runtime-only responsiveness adaptation. Keep ComputeAction available
+        # for original per-tick differential fixtures, not the live worker.
+        s = patch(s, "  public void ComputeAction(int _key)", """  private void startGroundAction(int action) {
+    int center = GetMidX();
+    int bottom = mBB.mBottom;
+    SetA(action);
+    int width = GetWidth(), height = GetHeight();
+    mRealX = (mActions.GetAlign(action) & javax.microedition.lcdui.Graphics.RIGHT) != 0
+        ? center + (width + 1) / 2 : center - width / 2;
+    mRealY = (mActions.GetAlign(action) & javax.microedition.lcdui.Graphics.BOTTOM) != 0
+        ? bottom : bottom - height;
+    GetBB();
+    mIdle = 0;
+  }
+
+  /** Respond to a new grounded direction/jump without waiting for a walk/run
+   * or braking animation to finish. The destination's original frames,
+   * speed table and preparation are unchanged. No airborne/hit overrides. */
+  public final void ComputeResponsiveAction(int key) {
+    if (mHP > 0 && mCollisionCount > 0) {
+      boolean left = Does(A_MOVE_LEFT) || Does(A_RUN_LEFT) || Does(A_RUN_STOP_LEFT);
+      boolean right = Does(A_MOVE_RIGHT) || Does(A_RUN_RIGHT) || Does(A_RUN_STOP_RIGHT);
+      if (key == 32 && (left || Does(A_STOP_LEFT) || Does(A_IDLE_LEFT) || Does(A_RUN_STOP_RIGHT))) {
+        startGroundAction(A_MOVE_RIGHT); return;
+      }
+      if (key == 16 && (right || Does(A_STOP_RIGHT) || Does(A_IDLE_RIGHT) || Does(A_RUN_STOP_LEFT))) {
+        startGroundAction(A_MOVE_LEFT); return;
+      }
+      if ((left || right) && (key == 8192 || key == 16384)) {
+        startGroundAction(key == 8192 ? A_PREPARE_JUMP_LEFT : A_PREPARE_JUMP_RIGHT); return;
+      }
+    }
+    ComputeAction(key);
+  }
+
+  public void ComputeAction(int _key)""")
         # Give pickups a small automatic contact tolerance, not unlimited range.
         start = s.index("  public final void ManageObjCollision(CObjBase _obj)")
         prefix, body = s[:start], s[start:]
@@ -172,7 +208,7 @@ def modernize(name, s):
         s = patch(s, "          mLevel.mPlayer.ComputeAction(_keyCurrent);", """          int actionMask = bufferedAction.select(_keyCurrent);
           int previousAction = mLevel.mPlayer.getDiagnosticAction();
           int previousAmmo = mLevel.mPlayer.mAmmo;
-          mLevel.mPlayer.ComputeAction(actionMask);
+          mLevel.mPlayer.ComputeResponsiveAction(actionMask);
           bufferedAction.observe(previousAction != mLevel.mPlayer.getDiagnosticAction()
               || previousAmmo != mLevel.mPlayer.mAmmo);""")
         s = patch(s, "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;",

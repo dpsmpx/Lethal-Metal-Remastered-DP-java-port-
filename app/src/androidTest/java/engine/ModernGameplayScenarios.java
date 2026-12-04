@@ -68,6 +68,49 @@ public final class ModernGameplayScenarios {
             check(lift.Does(stop),"real map lift arrival "+id);
         }
     }
+    private static void responsiveGroundTransitions(){
+        CLevel l=fresh();CObjPlayer p=l.mPlayer;
+        retain(l,p);
+        int[][] cases={
+            {CObjPlayer.A_STOP_LEFT,32,CObjPlayer.A_MOVE_RIGHT},
+            {CObjPlayer.A_STOP_RIGHT,16,CObjPlayer.A_MOVE_LEFT},
+            {CObjPlayer.A_RUN_LEFT,32,CObjPlayer.A_MOVE_RIGHT},
+            {CObjPlayer.A_RUN_RIGHT,16,CObjPlayer.A_MOVE_LEFT},
+            {CObjPlayer.A_RUN_STOP_LEFT,16,CObjPlayer.A_MOVE_LEFT},
+            {CObjPlayer.A_RUN_STOP_RIGHT,32,CObjPlayer.A_MOVE_RIGHT},
+            {CObjPlayer.A_MOVE_LEFT,16384,CObjPlayer.A_PREPARE_JUMP_RIGHT},
+            {CObjPlayer.A_RUN_RIGHT,8192,CObjPlayer.A_PREPARE_JUMP_LEFT}
+        };
+        for(int[] c:cases){
+            p.SetA(c[0]);p.mRealX=100;p.mRealY=330;p.GetBB();
+            p.mCollisionCount=1;
+            int center=p.GetMidX(),bottom=p.mBB.mBottom;
+            p.ComputeResponsiveAction(c[1]);
+            check(p.Does(c[2]),"immediate ground transition "+c[0]+"->"+c[2]);
+            check(Math.abs(p.GetMidX()-center)<=1&&p.mBB.mBottom==bottom,"ground transition preserves anchor");
+            check(p.mAnimFrame==p.mActions.GetAnimFrameStart(c[2]),"original destination animation start");
+        }
+        p.SetA(CObjPlayer.A_RUN_RIGHT);p.mCollisionCount=0;
+        p.ComputeResponsiveAction(8192);
+        check(p.Does(CObjPlayer.A_RUN_RIGHT),"no ground shortcut without support");
+        p.SetA(CObjPlayer.A_RECOVERY_RIGHT);p.mCollisionCount=1;
+        p.ComputeResponsiveAction(16);
+        check(p.Does(CObjPlayer.A_RECOVERY_RIGHT),"hit recovery not interrupted");
+        p.SetA(CObjPlayer.A_JUMP_RIGHT);p.mCollisionCount=0;
+        p.ComputeResponsiveAction(16);
+        check(p.Does(CObjPlayer.A_JUMP_RIGHT),"airborne action not interrupted");
+        // Exercise the actual map collision and movement loop near spawn only.
+        l=fresh();p=l.mPlayer;retain(l,p);
+        javax.microedition.lcdui.Image frame=javax.microedition.lcdui.Image.createImage(96,65);
+        for(int i=0;i<12;i++){p.ComputeResponsiveAction(0);l.Paint(frame.getGraphics());}
+        check(p.mCollisionCount>0,"spawn supported on original map");
+        for(int i=0;i<8;i++){p.ComputeResponsiveAction(32);l.Paint(frame.getGraphics());}
+        check(p.mCollisionCount>0,"short right move supported");
+        p.ComputeResponsiveAction(16);
+        check(p.Does(CObjPlayer.A_MOVE_LEFT),"live map reversal accepted immediately");
+        l.Paint(frame.getGraphics());
+        check(p.GetHP()==3,"local reversal preserves health");
+    }
     public static void run()throws Exception{
         Options saved=OptionsStore.getInstance().loadGameOptions();
         File dir=new File(RuntimeBridge.context.getFilesDir(),"qa-session");
@@ -148,6 +191,8 @@ public final class ModernGameplayScenarios {
                 actualMapRide(id);
                 out.println("lift_"+id+"=pass,out_ticks="+outward+",return_ticks="+back+",map_ride=pass");out.flush();
             }
+            responsiveGroundTransitions();
+            out.println("ground_direction_and_running_jump=pass");
             out.println("contextual_use_and_release_repress=pass");
             out.println("result=pass");check(!out.checkError(),"modern QA report");
         }finally{OptionsStore.getInstance().saveGameOptions(saved);}

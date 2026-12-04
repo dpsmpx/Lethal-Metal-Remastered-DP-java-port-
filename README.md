@@ -18,3 +18,5 @@ Before release, run the [manual Android device checklist](docs/PHYSICAL_QA.md). 
 The portrait keypad supports sliding between actions without lifting a finger; the viewport and control panel adapt to the available display height while preserving the original aspect ratio.
 
 Key 0 displays context-sensitive interaction feedback, including full health/ammo and lift state; quick repeated presses are distinguished from a continuous hold.
+
+Grounded movement responds immediately to direction changes and jump input from running/braking, without removing the original jump preparation or damage recovery animations.
