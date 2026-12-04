@@ -104,7 +104,8 @@ final class RouteProbe {
                         SessionReplay.frames(game,4);
                         SessionReplay.record(out,game,"jump_"+attempt,51);
                         maxX=Math.max(maxX,x(game));minY=Math.min(minY,y(game));
-                        if(x(game)>207){obstaclePassed=true;break;}
+                        attemptMax=Math.max(attemptMax,x(game));
+                        if(x(game)>207){crossed=true;break;}
                         if(game.getPublishedScreen()!=GameScreen.GS_GAME)break;
                     }
                 }finally{SessionReplay.event(ins,activity,51,MotionEvent.ACTION_UP,down);}
@@ -167,6 +168,7 @@ final class RouteProbe {
             if(game.getPublishedScreen()==GameScreen.GS_ENDLEVEL){finished=true;status="finish";}
             else if(!obstaclePassed)status=everCrossed?"crossed_but_not_alive":"first_obstacle_not_cleared";
             else if(game.getPublishedScreen()==GameScreen.GS_ENDGAME_DEATH)status="death_after_obstacle";
+            maxX=Math.max(maxX,x(game));minY=Math.min(minY,y(game));
             SessionReplay.record(out,game,"end",0);
             SessionReplay.shot(ins,dir,"route-end.png");
             summary.println("status="+status);
