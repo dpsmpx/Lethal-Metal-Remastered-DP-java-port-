@@ -25,9 +25,21 @@ public final class RuntimeBridge {
     }
     public static boolean isActive() { return active; }
     public static void sleep(long ms) { if (ms <= 0) return; try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
-    public static InputStream open(String path) {
-        try { return context.getAssets().open(path.startsWith("/") ? path.substring(1) : path); }
-        catch (IOException e) { throw new IllegalStateException("Missing original asset " + path, e); }
+    private static final ResourceBytes resources = new ResourceBytes(name -> context.getAssets().open(name));
+    private static String assetName(String path){return path.startsWith("/")?path.substring(1):path;}
+    private static boolean cached(String name){
+        return name.matches("0[1-4]\\.data")||name.equals("map1.map")||name.equals("tid4.dat16");
     }
+    public static InputStream open(String path) {
+        String name=assetName(path);
+        try{return cached(name)?resources.open(name):context.getAssets().open(name);}
+        catch(IOException e){throw new IllegalStateException("Missing original asset "+path,e);}
+    }
+    public static InputStream openSlice(String path,int offset,int length){
+        try{return resources.slice(assetName(path),offset,length);}
+        catch(IOException e){throw new IllegalStateException("Invalid original resource slice "+path,e);}
+    }
+    public static int resourceLoads(){return resources.loads();}
+    public static int resourceCacheBytes(){return resources.cachedBytes();}
     public static void invalidate() { MainActivity a = activity; if (a != null) a.refresh(); }
 }

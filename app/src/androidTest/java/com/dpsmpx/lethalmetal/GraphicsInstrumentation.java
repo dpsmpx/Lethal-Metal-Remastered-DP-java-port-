@@ -36,11 +36,27 @@ public final class GraphicsInstrumentation extends Instrumentation {
             boolean nonempty=false;for(int p:pixels)if((p>>>24)!=0){nonempty=true;break;}
             if(!nonempty)throw new AssertionError("original assets did not draw");
             SpriteCacheScenarios.run();
+            verifyResourceCache();
             engine.EngineScenarios.run();
             GameplaySmoke.run(this);
             result.putString("stream","PASS: software Canvas, clipping, alpha, scaling, original sprite and font; engine scenarios; RMS checkpoint; real Activity boot, menus, original map and pause/resume\n");
             finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}
+    }
+    private static void verifyResourceCache()throws Exception{
+        engine.CDataFile index=engine.CDataFile.getInstance();
+        int reads=RuntimeBridge.resourceLoads();
+        for(int i=0;i<10;i++){
+            try(java.io.InputStream stream=index.openEntry("PLAY")){
+                int size=0;while(stream.read()!=-1)size++;
+                if(size!=index.GetSize("PLAY"))throw new AssertionError("chunk size");
+            }
+            new engine.CXSprite("CURS",true);
+        }
+        if(RuntimeBridge.resourceLoads()!=reads)throw new AssertionError("archive reread");
+        if(engine.CDataFile.BuildInt(0x78,0x56,0x34,0x12)!=0x12345678)throw new AssertionError("32-bit decode");
+        if(RuntimeBridge.resourceCacheBytes()>ResourceBytes.MAX_BYTES)throw new AssertionError("resource budget");
+        System.out.println("PASS: resource cache reuse and 32-bit decoding");
     }
     private static void pixel(Bitmap b,int x,int y,int expected){
         int actual=b.getPixel(x,y);if(actual!=expected)throw new AssertionError(x+","+y+" expected "+Integer.toHexString(expected)+" got "+Integer.toHexString(actual));

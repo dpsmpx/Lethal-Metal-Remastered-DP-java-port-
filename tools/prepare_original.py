@@ -39,6 +39,52 @@ for p in java.rglob("*.java"):
     # Explicit garbage collection was a memory workaround on Nokia 3510i.
     s, count = re.subn(r"(?m)^[ \t]*System\.gc\(\);[ \t]*\r?\n", "", s)
     removed_gc += count
+    if p.name == "CDataFile.java":
+        # Preserve the legacy API, but use validated immutable archive indexes.
+        start = s.index("public class CDataFile")
+        s = s[:start] + """public class CDataFile
+{
+  private static CDataFile instance;
+  private final com.dpsmpx.lethalmetal.ResourceIndex index =
+      new com.dpsmpx.lethalmetal.ResourceIndex();
+
+  public CDataFile() {
+    for (int i = 1; i <= 4; i++) {
+      String name = "/0" + i + ".data";
+      try (InputStream stream = com.dpsmpx.lethalmetal.RuntimeBridge.open(name)) {
+        index.addArchive(name, stream);
+      } catch (IOException e) {
+        throw new IllegalStateException("Cannot index " + name, e);
+      }
+    }
+  }
+
+  public static synchronized CDataFile getInstance() {
+    if (instance == null) instance = new CDataFile();
+    return instance;
+  }
+
+  public String getFileName(String id) { return index.entry(id).file; }
+  public int GetLocation(String id) { return index.entry(id).offset; }
+  public int GetSize(String id) { return index.entry(id).size; }
+  public InputStream openEntry(String id) {
+    com.dpsmpx.lethalmetal.ResourceIndex.Entry e = index.entry(id);
+    return com.dpsmpx.lethalmetal.RuntimeBridge.openSlice(e.file, e.offset, e.size);
+  }
+
+  public static short BuildShort(int lsb, int msb) {
+    return (short)(lsb | (msb << 8));
+  }
+
+  public static int BuildInt(int a, int b, int c, int d) {
+    return a | (b << 8) | (c << 16) | (d << 24);
+  }
+}
+"""
+    if p.name in ("CXSprite.java", "CObjectManager.java"):
+        # Limit the decoder to its own chunk, never the following archive entry.
+        s, n = re.subn(r"com\.dpsmpx\.lethalmetal\.RuntimeBridge\.open\(CDataFile\.getInstance\(\)\.getFileName\((_\w+)\)\);\s*lIs\.skip\(CDataFile\.getInstance\(\)\.GetLocation\(\1\)\);", r"CDataFile.getInstance().openEntry(\1);", s)
+        assert n == 1, p.name
     if p.name == "GameScreen.java":
         # Start only after initialization; keep the original simulation at 17 ticks/s.
         assert "jbInit();" in s and "mScreenHeight = getHeight();" in s
