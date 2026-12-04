@@ -25,8 +25,38 @@ final class GameplaySmoke {
         }
         check(g.getPublishedScreen()==expected,"expected screen "+expected+" got "+g.getPublishedScreen());
     }
-    private static void tap(GameScreen g,int key){
-        g.enqueueKey(key,true);g.enqueueKey(key,false);waitFrames(g,9);
+    private static void tap(Instrumentation ins,Activity activity,GameScreen g,int key){
+        ins.runOnMainSync(()->{
+            android.view.View v=activity.getWindow().getDecorView().findViewWithTag("key:"+key);
+            check(v!=null,"missing touch key "+key);
+            long now=SystemClock.uptimeMillis();
+            android.view.MotionEvent down=android.view.MotionEvent.obtain(now,now,0,v.getWidth()/2f,v.getHeight()/2f,0);
+            android.view.MotionEvent up=android.view.MotionEvent.obtain(now,now+20,1,v.getWidth()/2f,v.getHeight()/2f,0);
+            try{check(v.dispatchTouchEvent(down),"touch down");check(v.dispatchTouchEvent(up),"touch up");}
+            finally{down.recycle();up.recycle();}
+        });
+        waitFrames(g,9);
+    }
+    private static void verifyLayout(Instrumentation ins,Activity activity){
+        ins.runOnMainSync(()->{
+            android.view.View decor=activity.getWindow().getDecorView();
+            android.view.View game=decor.findViewWithTag("game-window"),pad=decor.findViewWithTag("phone-keypad");
+            check(activity.getRequestedOrientation()==android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,"portrait lock");
+            check(game!=null&&pad!=null&&game.getHeight()>0&&pad.getHeight()>0,"layout measured");
+            int[] g=new int[2],p=new int[2];game.getLocationOnScreen(g);pad.getLocationOnScreen(p);
+            check(g[1]+game.getHeight()<=p[1],"keypad must be below game");
+            for(int code:new int[]{49,50,51,52,53,54,55,56,57,42,48,35,-6,-7}){
+                android.view.View key=decor.findViewWithTag("key:"+code);
+                check(key!=null&&key.getWidth()>0&&key.getHeight()>0,"visible key "+code);
+            }
+            for(int r=0;r<3;r++){
+                android.view.View a=decor.findViewWithTag("key:"+(49+r*3));
+                android.view.View b=decor.findViewWithTag("key:"+(50+r*3));
+                android.view.View c=decor.findViewWithTag("key:"+(51+r*3));
+                int[] x=new int[2],y=new int[2],z=new int[2];a.getLocationOnScreen(x);b.getLocationOnScreen(y);c.getLocationOnScreen(z);
+                check(x[0]<y[0]&&y[0]<z[0]&&x[1]==y[1]&&y[1]==z[1],"numeric keypad order");
+            }
+        });
     }
     private static void checkpoint(){
         OptionsStore s=OptionsStore.getInstance();
@@ -49,19 +79,20 @@ final class GameplaySmoke {
             check(RuntimeBridge.screen instanceof GameScreen,"legacy screen not attached");
             GameScreen game=(GameScreen)RuntimeBridge.screen;
             screen(game,GameScreen.GS_MAIN_MENU);waitFrames(game,8);
+            verifyLayout(instrumentation,activity);
             // Options, help and credits via the original menu state machine.
-            tap(game,56);tap(game,56);tap(game,53);screen(game,GameScreen.GS_OPTIONS_MENU);
-            tap(game,56);tap(game,53);screen(game,GameScreen.GS_MAIN_MENU);
-            tap(game,56);tap(game,53);screen(game,GameScreen.GS_HELP);
-            tap(game,53);screen(game,GameScreen.GS_MAIN_MENU);
-            tap(game,56);tap(game,53);screen(game,GameScreen.GS_CREDITS);
-            tap(game,53);screen(game,GameScreen.GS_MAIN_MENU);
-            tap(game,56);tap(game,56);tap(game,53);screen(game,GameScreen.GS_GAME);
+            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_OPTIONS_MENU);
+            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
+            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_HELP);
+            tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
+            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_CREDITS);
+            tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
+            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
             check(game.hasLoadedPlayer(),"map did not initialize player");
-            tap(game,-7);screen(game,GameScreen.GS_PAUSE_MENU);
-            tap(game,53);screen(game,GameScreen.GS_GAME);
+            tap(instrumentation,activity,game,-7);screen(game,GameScreen.GS_PAUSE_MENU);
+            tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
             // Exercise original input and frame updates; no claim of exhaustive physics parity.
-            tap(game,54);tap(game,49);tap(game,53);tap(game,48);
+            tap(instrumentation,activity,game,54);tap(instrumentation,activity,game,49);tap(instrumentation,activity,game,53);tap(instrumentation,activity,game,48);
             check(game.isRunning(),"game stopped on input");
             waitFrames(game,5);
             System.out.println("PASS: checkpoint, boot, options, help, credits, new game, pause/resume and input");

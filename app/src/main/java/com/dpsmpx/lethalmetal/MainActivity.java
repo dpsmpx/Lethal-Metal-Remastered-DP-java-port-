@@ -1,48 +1,98 @@
 package com.dpsmpx.lethalmetal;
+
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.*;
 import android.widget.*;
+import java.util.ArrayList;
 import javax.microedition.lcdui.Canvas;
 
 public final class MainActivity extends Activity {
     private GameView view;
     private main.MainMIDlet midlet;
+    private final ArrayList<PhoneKey> keys=new ArrayList<>();
+    private PhoneKey activeKey;
+    private static final int PANEL=0xff171b21, KEY=0xff303842, TEXT=0xfff0f3f6, ACCENT=0xffb1d5b5;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);RuntimeBridge.context=getApplicationContext();RuntimeBridge.activity=this;
-        getWindow().getDecorView().setSystemUiVisibility(5894);
-        LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.HORIZONTAL);layout.setBackgroundColor(Color.BLACK);
-        LinearLayout left=column(),right=column();
-        layout.addView(left,new LinearLayout.LayoutParams(dp(105),-1));
-        view=new GameView();layout.addView(view,new LinearLayout.LayoutParams(0,-1,1));
-        layout.addView(right,new LinearLayout.LayoutParams(dp(105),-1));
-        button(left,"UP / COVER",50);button(left,"LEFT",52);button(left,"RIGHT",54);button(left,"CROUCH",56);button(left,"USE",48);
-        button(right,"JUMP ←",49);button(right,"JUMP →",51);button(right,"FIRE / OK",53);button(right,"ROLL ←",55);button(right,"ROLL →",57);button(right,"MENU", -7);
-        setContentView(layout);
+        immersive();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(PANEL);
+        layout.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        layout.setPadding(dp(6),dp(6),dp(6),dp(8));
+        // Respect display cutouts and system bars even when target SDK enforces edge-to-edge.
+        layout.setOnApplyWindowInsetsListener((v,insets)->{
+            int l=insets.getSystemWindowInsetLeft(),t=insets.getSystemWindowInsetTop();
+            int r=insets.getSystemWindowInsetRight(),b=insets.getSystemWindowInsetBottom();
+            if(android.os.Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){
+                android.view.DisplayCutout c=insets.getDisplayCutout();
+                l=Math.max(l,c.getSafeInsetLeft());t=Math.max(t,c.getSafeInsetTop());
+                r=Math.max(r,c.getSafeInsetRight());b=Math.max(b,c.getSafeInsetBottom());
+            }
+            v.setPadding(dp(6)+l,dp(6)+t,dp(6)+r,dp(8)+b);
+            return insets;
+        });
+        view=new GameView();view.setTag("game-window");
+        layout.addView(view,new LinearLayout.LayoutParams(-1,0,44));
+        LinearLayout keypad=new LinearLayout(this);keypad.setTag("phone-keypad");
+        keypad.setOrientation(LinearLayout.VERTICAL);
+        layout.addView(keypad,new LinearLayout.LayoutParams(-1,0,56));
+        LinearLayout soft=row(keypad,0.8f);
+        addKey(soft,"—","LEFT SOFT",-6,1);
+        addKey(soft,"MENU","PAUSE / OK",-7,1);
+        row3(keypad, "1","JUMP ◀",49, "2","UP / COVER",50, "3","JUMP ▶",51);
+        row3(keypad, "4","◀ LEFT",52, "5","FIRE / OK",53, "6","RIGHT ▶",54);
+        row3(keypad, "7","ROLL ◀",55, "8","DOWN / CROUCH",56, "9","ROLL ▶",57);
+        row3(keypad, "*","",42, "0","USE",48, "#","",35);
+        setContentView(layout);layout.requestApplyInsets();
         if (!(RuntimeBridge.screen instanceof ui.GameScreen) || !((ui.GameScreen)RuntimeBridge.screen).isRunning()) {
             midlet=new main.MainMIDlet();
             try{midlet.launch();}catch(Exception e){throw new IllegalStateException("Original MIDlet failed",e);}
         }
     }
+    private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private void button(LinearLayout parent,String name,int code){
-        Button b=new Button(this);b.setText(name);b.setTextSize(11);b.setAllCaps(false);
-        parent.addView(b,new LinearLayout.LayoutParams(-1,0,1));
-        b.setOnTouchListener((v,e)->{int a=e.getActionMasked();if(a==MotionEvent.ACTION_DOWN){send(code,true);return true;}if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL){send(code,false);if(a==MotionEvent.ACTION_UP)v.performClick();return true;}return true;});
+    private LinearLayout row(LinearLayout parent,float weight){
+        LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);
+        parent.addView(r,new LinearLayout.LayoutParams(-1,0,weight));return r;
     }
-    private void send(int key,boolean down){Canvas screen=RuntimeBridge.screen;if(screen!=null && RuntimeBridge.isActive())screen.enqueueKey(key,down);}
-    private void resetInput(){Canvas screen=RuntimeBridge.screen;if(screen!=null)screen.resetInput();}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(!focused)resetInput();}
+    private void row3(LinearLayout parent,String a,String aa,int ka,String b,String bb,int kb,String c,String cc,int kc){
+        LinearLayout r=row(parent,1);addKey(r,a,aa,ka,1);addKey(r,b,bb,kb,1);addKey(r,c,cc,kc,1);
+    }
+    private GradientDrawable shape(int color,int border){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(10));d.setStroke(dp(1),border);return d;
+    }
+    private void addKey(LinearLayout row,String number,String hint,int code,float weight){
+        PhoneKey key=new PhoneKey(number,hint,code);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,weight);
+        lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(key,lp);keys.add(key);
+    }
+    private void send(int key,boolean down){Canvas screen=RuntimeBridge.screen;if(screen!=null&&RuntimeBridge.isActive())screen.enqueueKey(key,down);}
+    private void press(PhoneKey key){
+        if(activeKey==key)return;
+        if(activeKey!=null){send(activeKey.code,false);activeKey.setPressed(false);activeKey.pointer=-1;}
+        activeKey=key;key.setPressed(true);send(key.code,true);
+    }
+    private void release(PhoneKey key){
+        if(activeKey==key){send(key.code,false);activeKey=null;}
+        key.setPressed(false);key.pointer=-1;
+    }
+    private void resetInput(){
+        activeKey=null;for(PhoneKey key:keys){key.pointer=-1;key.setPressed(false);}
+        Canvas screen=RuntimeBridge.screen;if(screen!=null)screen.resetInput();
+    }
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(!focused)resetInput();else immersive();}
     public void refresh(){if(view!=null)view.postInvalidateOnAnimation();}
-    @Override protected void onResume(){super.onResume();RuntimeBridge.setActive(true);}
+    @Override protected void onResume(){super.onResume();RuntimeBridge.setActive(true);immersive();}
     @Override protected void onPause(){RuntimeBridge.setActive(false);resetInput();com.nokia.mid.sound.Sound.stopAll();super.onPause();}
     @Override protected void onDestroy(){
         if(RuntimeBridge.activity==this){
-            if(isFinishing() && RuntimeBridge.screen instanceof ui.GameScreen){
-                ((ui.GameScreen)RuntimeBridge.screen).shutdown();
-                RuntimeBridge.screen=null;
+            if(isFinishing()&&RuntimeBridge.screen instanceof ui.GameScreen){
+                ((ui.GameScreen)RuntimeBridge.screen).shutdown();RuntimeBridge.screen=null;
             }
             RuntimeBridge.activity=null;
         }
@@ -50,10 +100,67 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean onKeyDown(int key,KeyEvent e){int mapped=map(key);if(mapped!=0){if(e.getRepeatCount()==0)send(mapped,true);return true;}return super.onKeyDown(key,e);}
     @Override public boolean onKeyUp(int key,KeyEvent e){int mapped=map(key);if(mapped!=0){send(mapped,false);return true;}return super.onKeyUp(key,e);}
-    private int map(int key){switch(key){case KeyEvent.KEYCODE_DPAD_LEFT:return 52;case KeyEvent.KEYCODE_DPAD_RIGHT:return 54;case KeyEvent.KEYCODE_DPAD_UP:return 50;case KeyEvent.KEYCODE_DPAD_DOWN:return 56;case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_SPACE:return 53;case KeyEvent.KEYCODE_BUTTON_B:return 51;case KeyEvent.KEYCODE_BUTTON_START:case KeyEvent.KEYCODE_BACK:return -7;default:return 0;}}
+    private int map(int key){
+        if(key>=KeyEvent.KEYCODE_0&&key<=KeyEvent.KEYCODE_9)return 48+key-KeyEvent.KEYCODE_0;
+        if(key>=KeyEvent.KEYCODE_NUMPAD_0&&key<=KeyEvent.KEYCODE_NUMPAD_9)return 48+key-KeyEvent.KEYCODE_NUMPAD_0;
+        switch(key){
+            case KeyEvent.KEYCODE_STAR:return 42;
+            case KeyEvent.KEYCODE_POUND:return 35;
+            case KeyEvent.KEYCODE_DPAD_LEFT:return 52;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:return 54;
+            case KeyEvent.KEYCODE_DPAD_UP:return 50;
+            case KeyEvent.KEYCODE_DPAD_DOWN:return 56;
+            case KeyEvent.KEYCODE_ENTER:case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_SPACE:return 53;
+            case KeyEvent.KEYCODE_BUTTON_B:return 51;
+            case KeyEvent.KEYCODE_BUTTON_START:case KeyEvent.KEYCODE_BACK:return -7;
+            default:return 0;
+        }
+    }
+    private final class PhoneKey extends LinearLayout {
+        final int code;int pointer=-1;
+        private boolean touchClick;
+        PhoneKey(String number,String hint,int code){
+            super(MainActivity.this);this.code=code;setTag("key:"+code);
+            setOrientation(VERTICAL);setGravity(Gravity.CENTER);setClickable(true);
+            setContentDescription(number+(hint.isEmpty()?"":" "+hint));setFocusable(true);
+            StateListDrawable bg=new StateListDrawable();
+            bg.addState(new int[]{android.R.attr.state_pressed},shape(0xff42624c,0xffa4d3ae));
+            bg.addState(new int[]{android.R.attr.state_focused},shape(KEY,ACCENT));
+            bg.addState(new int[]{},shape(KEY,0xff58616b));setBackground(bg);
+            TextView big=new TextView(MainActivity.this);big.setText(number);big.setTextColor(TEXT);big.setTextSize(number.length()>2?19:27);big.setTypeface(Typeface.DEFAULT,Typeface.BOLD);big.setGravity(Gravity.CENTER);
+            big.setIncludeFontPadding(false);addView(big,new LinearLayout.LayoutParams(-1,-2));
+            if(!hint.isEmpty()){
+                TextView small=new TextView(MainActivity.this);small.setText(hint);small.setTextColor(ACCENT);small.setTextSize(10);small.setGravity(Gravity.CENTER);small.setMaxLines(2);small.setIncludeFontPadding(false);
+                addView(small,new LinearLayout.LayoutParams(-1,-2));
+            }
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent e){
+            int action=e.getActionMasked(),index=e.getActionIndex();
+            if(action==MotionEvent.ACTION_DOWN){
+                pointer=e.getPointerId(index);press(this);return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL){release(this);return true;}
+            if((action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP)&&e.getPointerId(index)==pointer){
+                release(this);touchClick=true;performClick();touchClick=false;
+            }
+            return true;
+        }
+        @Override public boolean performClick(){
+            super.performClick();
+            if(!touchClick){press(this);release(this);}
+            return true;
+        }
+        @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
+    }
     private final class GameView extends View {
         private final Paint p=new Paint();private final RectF dst=new RectF();
-        GameView(){super(MainActivity.this);p.setFilterBitmap(false);}
-        @Override protected void onDraw(android.graphics.Canvas c){c.drawColor(Color.BLACK);Canvas screen=RuntimeBridge.screen;if(screen==null)return;float scale=Math.min(getWidth()/96f,getHeight()/65f);if(scale>=1)scale=(float)Math.floor(scale);float w=96*scale,h=65*scale;dst.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);screen.render(c,dst,p);}
+        GameView(){super(MainActivity.this);p.setFilterBitmap(false);setContentDescription("Game display");}
+        @Override protected void onDraw(android.graphics.Canvas c){
+            c.drawColor(Color.BLACK);Canvas screen=RuntimeBridge.screen;if(screen==null)return;
+            float scale=Math.min(getWidth()/96f,getHeight()/65f);
+            float w=96*scale,h=65*scale;
+            dst.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
+            screen.render(c,dst,p);
+        }
     }
 }
