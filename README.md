@@ -20,3 +20,5 @@ The portrait keypad supports sliding between actions without lifting a finger; t
 Key 0 displays context-sensitive interaction feedback, including full health/ammo and lift state; quick repeated presses are distinguished from a continuous hold.
 
 Grounded movement responds immediately to direction changes and jump input from running/braking, without removing the original jump preparation or damage recovery animations.
+
+Grounded movement can enter the original draw/crouch/roll animations directly. In live play, ammunition is charged on actual fire rather than at the start of drawing a weapon; interrupted draws no longer waste rounds.

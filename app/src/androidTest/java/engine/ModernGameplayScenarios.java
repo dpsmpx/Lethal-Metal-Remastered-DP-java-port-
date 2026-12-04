@@ -111,6 +111,64 @@ public final class ModernGameplayScenarios {
         l.Paint(frame.getGraphics());
         check(p.GetHP()==3,"local reversal preserves health");
     }
+    private static void responsiveCombat(){
+        CLevel l=fresh();CObjPlayer p=l.mPlayer;retain(l,p);
+        int[][] draws={
+            {CObjPlayer.A_RUN_RIGHT,CObjPlayer.A_DRAW_WEAPON_RIGHT,CObjPlayer.A_FIRE_RIGHT},
+            {CObjPlayer.A_MOVE_LEFT,CObjPlayer.A_DRAW_WEAPON_LEFT,CObjPlayer.A_FIRE_LEFT},
+            {CObjPlayer.A_CROUCH_RIGHT,CObjPlayer.A_CROUCH_DRAW_WEAPON_RIGHT,CObjPlayer.A_CROUCH_FIRE_RIGHT},
+            {CObjPlayer.A_CROUCH_LEFT,CObjPlayer.A_CROUCH_DRAW_WEAPON_LEFT,CObjPlayer.A_CROUCH_FIRE_LEFT}
+        };
+        for(int[] c:draws){
+            l=fresh();p=l.mPlayer;retain(l,p);
+            p.SetA(c[0]);p.mRealX=80;p.mRealY=325;p.GetBB();
+            p.mCollisionCount=1;
+            int center=p.GetMidX(),bottom=p.mBB.mBottom;
+            p.ComputeResponsiveAction(256);
+            check(p.Does(c[1])&&p.mAmmo==5,"draw starts without charging "+c[0]);
+            check(Math.abs(p.GetMidX()-center)<=1&&p.mBB.mBottom==bottom,"draw preserves anchor");
+            check(p.mAnimFrame==p.mActions.GetAnimFrameStart(c[1]),"draw starts at original frame");
+            int elapsed=0;
+            while(p.Does(c[1])&&elapsed++<120){
+                p.ComputeResponsiveAction(0);
+                p.Update();
+            }
+            check(p.Does(c[2])&&p.mAmmo==4&&p.mTimeReload==0,"one charge on completed draw "+c[0]);
+            p.ComputeResponsiveAction(256);
+            check(p.mAmmo==4,"fire animation not retriggered");
+        }
+        l=fresh();p=l.mPlayer;retain(l,p);
+        feet(p,80,350);p.mCollisionCount=1;
+        p.ComputeResponsiveAction(256);
+        check(p.Does(CObjPlayer.A_DRAW_WEAPON_RIGHT)&&p.mAmmo==5,"first fire ready");
+        // Simulate an interruption only in this fixture; no ammunition was fired.
+        p.SetA(CObjPlayer.A_RECOVERY_RIGHT);
+        p.ComputeResponsiveAction(0);
+        check(p.mAmmo==5&&!p.mDirectFire,"interrupted draw does not spend ammo");
+        p.SetA(CObjPlayer.A_STOP_RIGHT);p.mTimeReload=0;p.mCollisionCount=1;
+        p.ComputeResponsiveAction(256);
+        check(p.Does(CObjPlayer.A_STOP_RIGHT)&&p.mAmmo==5,"reload cannot be bypassed");
+        p.mTimeReload=p.mTimeReloadMax;p.mAmmo=0;
+        p.ComputeResponsiveAction(256);
+        check(p.Does(CObjPlayer.A_STOP_RIGHT)&&p.mAmmo==0,"empty magazine");
+        p.mAmmo=5;p.SetA(CObjPlayer.A_WEAPON_IDLE_RIGHT);
+        p.ComputeResponsiveAction(256);
+        check(p.Does(CObjPlayer.A_FIRE_RIGHT)&&p.mAmmo==4,"ready idle fires immediately");
+        int[][] movement={
+            {CObjPlayer.A_RUN_RIGHT,512,CObjPlayer.A_CROUCH_RIGHT},
+            {CObjPlayer.A_MOVE_LEFT,512,CObjPlayer.A_CROUCH_LEFT},
+            {CObjPlayer.A_RUN_LEFT,128,CObjPlayer.A_CROUCH_WALK_RIGHT},
+            {CObjPlayer.A_RUN_RIGHT,64,CObjPlayer.A_CROUCH_WALK_LEFT}
+        };
+        for(int[] c:movement){
+            p.SetA(c[0]);p.mRealX=100;p.mRealY=330;p.GetBB();p.mCollisionCount=1;
+            p.ComputeResponsiveAction(c[1]);
+            check(p.Does(c[2]),"ground crouch/roll accepted");
+        }
+        p.SetA(CObjPlayer.A_RECOVERY_RIGHT);p.mCollisionCount=1;
+        p.ComputeResponsiveAction(256);
+        check(p.Does(CObjPlayer.A_RECOVERY_RIGHT)&&p.mAmmo==4,"hit recovery still blocks firing");
+    }
     public static void run()throws Exception{
         Options saved=OptionsStore.getInstance().loadGameOptions();
         File dir=new File(RuntimeBridge.context.getFilesDir(),"qa-session");
@@ -193,6 +251,8 @@ public final class ModernGameplayScenarios {
             }
             responsiveGroundTransitions();
             out.println("ground_direction_and_running_jump=pass");
+            responsiveCombat();
+            out.println("responsive_combat_and_ammo_accounting=pass");
             out.println("contextual_use_and_release_repress=pass");
             out.println("result=pass");check(!out.checkError(),"modern QA report");
         }finally{OptionsStore.getInstance().saveGameOptions(saved);}

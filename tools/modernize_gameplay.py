@@ -117,10 +117,43 @@ def modernize(name, s):
     mIdle = 0;
   }
 
+  private boolean responsiveCombatReady, responsiveDraw;
+
+  private boolean isDrawingWeapon() {
+    return Does(A_DRAW_WEAPON_LEFT) || Does(A_DRAW_WEAPON_RIGHT)
+        || Does(A_CROUCH_DRAW_WEAPON_LEFT) || Does(A_CROUCH_DRAW_WEAPON_RIGHT);
+  }
+
+  // Only modern draws defer the ammunition charge. Original reference-style
+  // ComputeAction fixtures still retain their original accounting.
+  private boolean completeDraw() {
+    if (!responsiveDraw) return mDirectFire && !Reloading();
+    responsiveDraw = false;
+    boolean fire = mDirectFire && mHP > 0 && mAmmo > 0 && !Reloading();
+    mDirectFire = false;
+    if (fire) mAmmo--;
+    return fire;
+  }
+
+  private void beginResponsiveDraw(int action) {
+    startGroundAction(action);
+    responsiveDraw = true;
+    mDirectFire = true;
+  }
+
   /** Respond to a new grounded direction/jump without waiting for a walk/run
    * or braking animation to finish. The destination's original frames,
    * speed table and preparation are unchanged. No airborne/hit overrides. */
   public final void ComputeResponsiveAction(int key) {
+    if (!responsiveCombatReady) {
+      responsiveCombatReady = true;
+      // A new player has not fired yet: no initial artificial reload delay.
+      mTimeReload = mTimeReloadMax;
+    }
+    if (responsiveDraw && !isDrawingWeapon()) {
+      responsiveDraw = false;
+      mDirectFire = false;
+    }
     if (mHP > 0 && mCollisionCount > 0) {
       boolean left = Does(A_MOVE_LEFT) || Does(A_RUN_LEFT) || Does(A_RUN_STOP_LEFT);
       boolean right = Does(A_MOVE_RIGHT) || Does(A_RUN_RIGHT) || Does(A_RUN_STOP_RIGHT);
@@ -133,11 +166,42 @@ def modernize(name, s):
       if ((left || right) && (key == 8192 || key == 16384)) {
         startGroundAction(key == 8192 ? A_PREPARE_JUMP_LEFT : A_PREPARE_JUMP_RIGHT); return;
       }
+      if ((left || right) && key == 512) {
+        startGroundAction(left ? A_CROUCH_LEFT : A_CROUCH_RIGHT); return;
+      }
+      if ((left || right) && (key == 64 || key == 128)) {
+        startGroundAction(key == 64 ? A_CROUCH_WALK_LEFT : A_CROUCH_WALK_RIGHT); return;
+      }
+      if (key == 256) {
+        boolean standLeft = Does(A_STOP_LEFT) || Does(A_IDLE_LEFT);
+        boolean standRight = Does(A_STOP_RIGHT) || Does(A_IDLE_RIGHT);
+        // Preserve the old stationary terminal shortcut (0 is preferred).
+        if (mCanPushButton && (standLeft || standRight)) {
+          ComputeAction(key); return;
+        }
+        int draw = -1;
+        if (left || standLeft || Does(A_HIDE_LEFT)) draw = A_DRAW_WEAPON_LEFT;
+        if (right || standRight || Does(A_HIDE_RIGHT)) draw = A_DRAW_WEAPON_RIGHT;
+        if (Does(A_CROUCH_LEFT)) draw = A_CROUCH_DRAW_WEAPON_LEFT;
+        if (Does(A_CROUCH_RIGHT)) draw = A_CROUCH_DRAW_WEAPON_RIGHT;
+        if (draw != -1) {
+          if (mAmmo > 0 && !Reloading()) beginResponsiveDraw(draw);
+          return;
+        }
+        // The original weapon-idle state adds another aiming tick.
+        if (!Reloading() && mAmmo > 0) {
+          if (Does(A_WEAPON_IDLE_LEFT)) startGroundAction(A_TARGETING_LEFT);
+          else if (Does(A_WEAPON_IDLE_RIGHT)) startGroundAction(A_TARGETING_RIGHT);
+        }
+      }
     }
     ComputeAction(key);
   }
 
   public void ComputeAction(int _key)""")
+        # All four original draw completion branches use the same charge rule.
+        assert s.count("if (mDirectFire && !Reloading())") == 4
+        s = s.replace("if (mDirectFire && !Reloading())", "if (completeDraw())")
         # Give pickups a small automatic contact tolerance, not unlimited range.
         start = s.index("  public final void ManageObjCollision(CObjBase _obj)")
         prefix, body = s[:start], s[start:]
