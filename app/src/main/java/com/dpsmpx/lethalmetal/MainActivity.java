@@ -15,7 +15,8 @@ public final class MainActivity extends Activity {
     private TouchKeypad keypad;
     private main.MainMIDlet midlet;
     private final ArrayList<PhoneKey> keys=new ArrayList<>();
-    private PhoneKey activeKey,useKey;
+    private PhoneKey activeKey;
+    private int shownScreen=Integer.MIN_VALUE;
     private UseHint shownUseHint=UseHint.NONE;
     private final SingleKeyInput input=new SingleKeyInput(this::send);
     private static final int PANEL=0xff171b21, KEY=0xff303842, TEXT=0xfff0f3f6, ACCENT=0xffb1d5b5;
@@ -71,7 +72,6 @@ public final class MainActivity extends Activity {
     }
     private void addKey(LinearLayout row,String number,String hint,int code,float weight){
         PhoneKey key=new PhoneKey(number,hint,code);
-        if(code==48)useKey=key;
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,weight);
         lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(key,lp);keys.add(key);
     }
@@ -137,19 +137,24 @@ public final class MainActivity extends Activity {
         if(e.getAction()==KeyEvent.ACTION_UP){input.release(owner);return true;}
         return true;
     }
-    private int map(int key){
+    static int map(int key){
         if(key>=KeyEvent.KEYCODE_0&&key<=KeyEvent.KEYCODE_9)return 48+key-KeyEvent.KEYCODE_0;
         if(key>=KeyEvent.KEYCODE_NUMPAD_0&&key<=KeyEvent.KEYCODE_NUMPAD_9)return 48+key-KeyEvent.KEYCODE_NUMPAD_0;
         switch(key){
             case KeyEvent.KEYCODE_STAR:return 42;
             case KeyEvent.KEYCODE_POUND:return 35;
-            case KeyEvent.KEYCODE_DPAD_LEFT:return 52;
-            case KeyEvent.KEYCODE_DPAD_RIGHT:return 54;
-            case KeyEvent.KEYCODE_DPAD_UP:return 50;
-            case KeyEvent.KEYCODE_DPAD_DOWN:return 56;
-            case KeyEvent.KEYCODE_ENTER:case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_SPACE:return 53;
-            case KeyEvent.KEYCODE_BUTTON_B:return 51;
-            case KeyEvent.KEYCODE_BUTTON_START:case KeyEvent.KEYCODE_BACK:return -7;
+            case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_A:return 52;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_D:return 54;
+            case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_W:return 50;
+            case KeyEvent.KEYCODE_DPAD_DOWN:case KeyEvent.KEYCODE_S:return 56;
+            case KeyEvent.KEYCODE_ENTER:case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_SPACE:case KeyEvent.KEYCODE_F:return 53;
+            case KeyEvent.KEYCODE_BUTTON_B:case KeyEvent.KEYCODE_E:return 51;
+            case KeyEvent.KEYCODE_BUTTON_Y:case KeyEvent.KEYCODE_Q:return 49;
+            case KeyEvent.KEYCODE_BUTTON_X:case KeyEvent.KEYCODE_R:return 48;
+            case KeyEvent.KEYCODE_BUTTON_L1:case KeyEvent.KEYCODE_Z:return 55;
+            case KeyEvent.KEYCODE_BUTTON_R1:case KeyEvent.KEYCODE_C:return 57;
+            case KeyEvent.KEYCODE_BUTTON_START:case KeyEvent.KEYCODE_BACK:case KeyEvent.KEYCODE_ESCAPE:return -7;
             default:return 0;
         }
     }
@@ -227,10 +232,11 @@ public final class MainActivity extends Activity {
     }
     private final class PhoneKey extends LinearLayout {
         final int code;int pointer=-1;
+        final String number,gameHint;
         private boolean touchClick;
         private TextView hintView;
         PhoneKey(String number,String hint,int code){
-            super(MainActivity.this);this.code=code;setTag("key:"+code);
+            super(MainActivity.this);this.code=code;this.number=number;this.gameHint=hint;setTag("key:"+code);
             setOrientation(VERTICAL);setGravity(Gravity.CENTER);setClickable(true);
             setContentDescription(number+(hint.isEmpty()?"":" "+hint));setFocusable(true);
             StateListDrawable bg=new StateListDrawable();
@@ -244,11 +250,10 @@ public final class MainActivity extends Activity {
                 addView(small,new LinearLayout.LayoutParams(-1,-2));
             }
         }
-        void showUseHint(UseHint hint){
-            if(hintView!=null){
-                hintView.setText(hint.label);
-                setContentDescription("0 "+hint.label);
-            }
+        void showHint(String hint){
+            if(hintView!=null&&!hint.contentEquals(hintView.getText()))hintView.setText(hint);
+            String description=number+(hint.isEmpty()?"":" "+hint);
+            if(!description.contentEquals(getContentDescription()))setContentDescription(description);
         }
         @Override public boolean onTouchEvent(android.view.MotionEvent e){
             int action=e.getActionMasked(),index=e.getActionIndex();
@@ -273,6 +278,34 @@ public final class MainActivity extends Activity {
         }
         @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
     }
+    /** Screen-specific labels are UI hints only; key codes, bounds and the
+     * original single-key dispatch remain unchanged. */
+    private void updateHints(){
+        for(PhoneKey key:keys){
+            String hint=key.gameHint;
+            int screen=shownScreen;
+            if(screen==ui.GameScreen.GS_GAME){
+                if(key.code==48)hint=shownUseHint.label;
+                else if(key.code==53)hint="FIRE";
+                else if(key.code==-7)hint="PAUSE";
+            }else{
+                hint="";
+                boolean menu=screen==ui.GameScreen.GS_MAIN_MENU||screen==ui.GameScreen.GS_OPTIONS_MENU
+                    ||screen==ui.GameScreen.GS_PAUSE_MENU;
+                if(menu&&key.code==50)hint="MENU UP";
+                if(menu&&key.code==56)hint="MENU DOWN";
+                if(key.code==53||key.code==-7){
+                    if(menu)hint="SELECT";
+                    else if(screen==ui.GameScreen.GS_ENDGAME_DEATH)hint="RETRY";
+                    else if(screen==ui.GameScreen.GS_HELP||screen==ui.GameScreen.GS_CREDITS
+                            ||screen==ui.GameScreen.GS_ENDGAME_VICTORY)hint="RETURN";
+                    else if(screen!=ui.GameScreen.GS_LOADING)hint="CONTINUE";
+                }
+            }
+            key.showHint(hint);
+        }
+    }
+
     private final class GameView extends View {
         private final Paint p=new Paint();private final RectF dst=new RectF();
         GameView(){super(MainActivity.this);p.setFilterBitmap(false);setContentDescription("Game display");}
@@ -282,12 +315,15 @@ public final class MainActivity extends Activity {
             float w=96*scale,h=65*scale;
             dst.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
             screen.render(c,dst,p);
-            UseHint hint=screen instanceof ui.GameScreen
-                ? ((ui.GameScreen)screen).getPublishedUseHint():UseHint.NONE;
-            if(hint!=shownUseHint){
-                shownUseHint=hint;
-                // Update layout outside onDraw and only on a changed hint.
-                post(()->{if(useKey!=null)useKey.showUseHint(shownUseHint);});
+            if(screen instanceof ui.GameScreen){
+                ui.GameScreen game=(ui.GameScreen)screen;
+                int next=game.getPublishedScreen();
+                UseHint hint=game.getPublishedUseHint();
+                if(next!=shownScreen||hint!=shownUseHint){
+                    shownScreen=next;shownUseHint=hint;
+                    // Update layout outside onDraw and only on changed state.
+                    post(MainActivity.this::updateHints);
+                }
             }
         }
     }

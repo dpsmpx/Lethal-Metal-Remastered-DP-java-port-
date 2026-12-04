@@ -62,6 +62,28 @@ final class GameplaySmoke {
             }
         });
     }
+    private static void verifyHint(Instrumentation ins,Activity activity,int key,String label){
+        ins.runOnMainSync(()->{
+            android.view.View v=activity.getWindow().getDecorView().findViewWithTag("key:"+key);
+            check(v!=null&&v.getContentDescription().toString().contains(label),
+                "key hint "+key+" expected "+label+" actual "+(v==null?"missing":v.getContentDescription()));
+        });
+    }
+    private static void verifyHardwareMap(){
+        int[][] cases={
+            {android.view.KeyEvent.KEYCODE_W,50},{android.view.KeyEvent.KEYCODE_S,56},
+            {android.view.KeyEvent.KEYCODE_A,52},{android.view.KeyEvent.KEYCODE_D,54},
+            {android.view.KeyEvent.KEYCODE_Q,49},{android.view.KeyEvent.KEYCODE_E,51},
+            {android.view.KeyEvent.KEYCODE_F,53},{android.view.KeyEvent.KEYCODE_R,48},
+            {android.view.KeyEvent.KEYCODE_Z,55},{android.view.KeyEvent.KEYCODE_C,57},
+            {android.view.KeyEvent.KEYCODE_BUTTON_X,48},{android.view.KeyEvent.KEYCODE_BUTTON_Y,49},
+            {android.view.KeyEvent.KEYCODE_BUTTON_B,51},{android.view.KeyEvent.KEYCODE_BUTTON_A,53},
+            {android.view.KeyEvent.KEYCODE_BUTTON_L1,55},{android.view.KeyEvent.KEYCODE_BUTTON_R1,57},
+            {android.view.KeyEvent.KEYCODE_BUTTON_START,-7},{android.view.KeyEvent.KEYCODE_ESCAPE,-7},
+            {android.view.KeyEvent.KEYCODE_VOLUME_UP,0}
+        };
+        for(int[] c:cases)check(MainActivity.map(c[0])==c[1],"hardware alias "+c[0]);
+    }
     private static void checkpoint(){
         OptionsStore s=OptionsStore.getInstance();
         Options old=s.loadGameOptions();
@@ -89,6 +111,10 @@ final class GameplaySmoke {
             System.out.println("QA startup_ms="+bootMs);
             waitFrames(game,8);
             verifyLayout(instrumentation,activity);
+            verifyHardwareMap();
+            verifyHint(instrumentation,activity,50,"MENU UP");
+            verifyHint(instrumentation,activity,56,"MENU DOWN");
+            verifyHint(instrumentation,activity,53,"SELECT");
             AudioFocusScenarios.run(instrumentation);
             RuntimeTimingScenarios.run(instrumentation,activity,game,bootMs);
             RootTouchScenarios.run(instrumentation,activity,game);
@@ -101,9 +127,14 @@ final class GameplaySmoke {
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
             check(game.hasLoadedPlayer(),"map did not initialize player");
+            waitFrames(game,4);
+            verifyHint(instrumentation,activity,53,"FIRE");
+            verifyHint(instrumentation,activity,-7,"PAUSE");
             FrameTimingScenarios.run(game);
             MemoryPressureScenarios.run(instrumentation,activity,game);
             tap(instrumentation,activity,game,-7);screen(game,GameScreen.GS_PAUSE_MENU);
+            verifyHint(instrumentation,activity,53,"SELECT");
+            verifyHint(instrumentation,activity,56,"MENU DOWN");
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
             // Exercise real map triggers while the game worker is quiescent.
             StoryScenarios.run(instrumentation,activity,game);

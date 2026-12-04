@@ -24,3 +24,6 @@ Grounded movement responds immediately to direction changes and jump input from 
 Grounded movement can enter the original draw/crouch/roll animations directly. In live play, ammunition is charged on actual fire rather than at the start of drawing a weapon; interrupted draws no longer waste rounds.
 
 Short jump/fire taps are buffered for at most eight ticks (about 267 ms), rolls for five ticks; competing input, transitions and invalid pending actions cancel the buffer. Reload duration and airborne collision rules remain unchanged.
+
+### External controls
+The keypad changes its action labels with the current screen. External keyboards support WASD, Q/E (jump left/right), Z/C (roll left/right), F or Space (fire), R (use), Escape (pause). Digital controllers: D-pad, A (fire/select), Y/B (jump left/right), X (use), L1/R1 (roll left/right), Start (pause). Numeric keypad mappings remain. Analog axes are not yet supported.
