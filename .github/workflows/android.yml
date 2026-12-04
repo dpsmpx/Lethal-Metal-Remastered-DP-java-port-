@@ -34,6 +34,7 @@ jobs:
       - name: Validate original resources and host input/rendering regression tests
         run: |
           python3 tools/verify_original.py
+          python3 tools/tests/test_physical_qa.py
           python3 tools/map_diagnostics.py --output "$RUNNER_TEMP/map-diagnostics"
           mkdir -p "$RUNNER_TEMP/host-tests"
           javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java app/src/main/java/com/nokia/mid/ui/PixelRaster.java tools/tests/InputBufferTest.java tools/tests/PixelRasterTest.java app/src/main/java/com/dpsmpx/lethalmetal/TickPacer.java tools/tests/TickPacerTest.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceBytes.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceIndex.java tools/tests/ResourceIndexTest.java

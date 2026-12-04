@@ -42,7 +42,9 @@ def digest(path):
 def outcome(rows):
     if any(row["status"] == "fail" for row in rows):
         return "fail"
-    if len(rows) == len(CASES) and all(row["status"] == "pass" for row in rows):
+    if (len(rows) == len(CASES) and
+            {row.get("id") for row in rows} == {key for key, _ in CASES} and
+            all(row["status"] == "pass" for row in rows)):
         return "pass"
     return "incomplete"
 

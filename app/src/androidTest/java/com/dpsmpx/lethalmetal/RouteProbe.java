@@ -48,6 +48,8 @@ final class RouteProbe {
         File dir=new File(ins.getTargetContext().getFilesDir(),"qa-session");
         check(dir.isDirectory()||dir.mkdirs(),"route QA directory");
         freshGame(ins,activity,game);
+        KeypadRouteReplay.run(ins,activity,game,dir);
+        freshGame(ins,activity,game);
         int startX=x(game),maxX=startX,minY=y(game),stage=0,stalls=0;
         int obstacleAttempts=0;boolean obstaclePassed=false,everCrossed=false;
         int aliveCrossings=0;

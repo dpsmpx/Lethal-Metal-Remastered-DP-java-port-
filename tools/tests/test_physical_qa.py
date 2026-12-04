@@ -19,8 +19,10 @@ class PhysicalQaTest(unittest.TestCase):
         self.assertEqual(qa.outcome([]), "incomplete")
         self.assertEqual(qa.outcome([{"status": "pass"}]), "incomplete")
         self.assertEqual(qa.outcome([{"status": "fail"}]), "fail")
-        rows = [{"status": "pass"} for _ in qa.CASES]
+        rows = [{"id": key, "status": "pass"} for key, _ in qa.CASES]
         self.assertEqual(qa.outcome(rows), "pass")
+        duplicate = [dict(rows[0]) for _ in qa.CASES]
+        self.assertEqual(qa.outcome(duplicate), "incomplete")
         rows[-1]["status"] = "skip"
         self.assertEqual(qa.outcome(rows), "incomplete")
 
