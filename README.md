@@ -14,3 +14,5 @@ Status: initial restoration, not yet a playable verified Android release.
 
 ## Physical-device QA
 Before release, run the [manual Android device checklist](docs/PHYSICAL_QA.md). The optional ADB evidence tool records observations locally without resetting saves or installing APKs.
+
+The portrait keypad supports sliding between actions without lifting a finger; the viewport and control panel adapt to the available display height while preserving the original aspect ratio.

@@ -46,3 +46,5 @@ The synchronous route documented in Phase 1 reaches the real checkpoint, calls t
 
 ## Modern controls (supersedes historical walkthrough notes)
 Key 0 is now explicit USE. Health/ammunition collect automatically when not full, or by pressing 0 near an item. Call lifts with 0 near the terminal or near the opposite stop; step onto a stationary platform and press 0 to depart in either direction. A held key does not repeat departure. Manually test all four original lifts, especially the third, at both ends. Test quick jump/fire taps and responsiveness at 30 Hz. No automatic playthrough required.
+
+For modern touch layout, slide a finger directly between adjacent keys and across the gaps without lifting it; verify the new action starts, the old one releases, and leaving/re-entering the keypad does not leave a stuck key. Try a second finger and a physical key while touching, then release the older touch. Check compact and tall portrait screens: no clipped keys and no overlap with the game.

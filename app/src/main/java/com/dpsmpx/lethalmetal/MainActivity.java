@@ -12,6 +12,7 @@ import javax.microedition.lcdui.Canvas;
 
 public final class MainActivity extends Activity {
     private GameView view;
+    private TouchKeypad keypad;
     private main.MainMIDlet midlet;
     private final ArrayList<PhoneKey> keys=new ArrayList<>();
     private PhoneKey activeKey;
@@ -21,7 +22,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);RuntimeBridge.context=getApplicationContext();RuntimeBridge.activity=this;
         immersive();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LinearLayout layout=new LinearLayout(this);
+        LinearLayout layout=new GameLayout();
         layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(PANEL);
         layout.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         layout.setPadding(dp(6),dp(6),dp(6),dp(8));
@@ -39,8 +40,8 @@ public final class MainActivity extends Activity {
         });
         view=new GameView();view.setTag("game-window");
         layout.addView(view,new LinearLayout.LayoutParams(-1,0,44));
-        LinearLayout keypad=new LinearLayout(this);keypad.setTag("phone-keypad");
-        keypad.setOrientation(LinearLayout.VERTICAL);keypad.setMotionEventSplittingEnabled(true);
+        keypad=new TouchKeypad();keypad.setTag("phone-keypad");
+        keypad.setOrientation(LinearLayout.VERTICAL);
         layout.addView(keypad,new LinearLayout.LayoutParams(-1,0,56));
         LinearLayout soft=row(keypad,0.8f);
         addKey(soft,"—","LEFT SOFT",-6,1);
@@ -87,6 +88,7 @@ public final class MainActivity extends Activity {
         if(activeKey!=null){activeKey.setPressed(false);activeKey.pointer=-1;activeKey=null;}
     }
     private void resetInput(){
+        if(keypad!=null)keypad.forgetPointer();
         input.clear();
         activeKey=null;for(PhoneKey key:keys){key.pointer=-1;key.setPressed(false);}
         Canvas screen=RuntimeBridge.screen;if(screen!=null)screen.resetInput();
@@ -124,6 +126,7 @@ public final class MainActivity extends Activity {
         Long owner=((long)e.getDeviceId()<<32)|(e.getKeyCode()&0xffffffffL);
         if(e.getAction()==KeyEvent.ACTION_DOWN){
             if(e.getRepeatCount()==0&&RuntimeBridge.isActive()){
+                if(keypad!=null)keypad.forgetPointer();
                 clearTouchVisual();
                 input.press(owner,mapped);
             }
@@ -146,6 +149,78 @@ public final class MainActivity extends Activity {
             case KeyEvent.KEYCODE_BUTTON_B:return 51;
             case KeyEvent.KEYCODE_BUTTON_START:case KeyEvent.KEYCODE_BACK:return -7;
             default:return 0;
+        }
+    }
+    /** Fit the original aspect ratio to available width, reserving usable rows on
+     * short displays. Tall displays give the remaining height to touch controls. */
+    private final class GameLayout extends LinearLayout {
+        GameLayout(){super(MainActivity.this);}
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            if(getChildCount()==2&&MeasureSpec.getMode(widthSpec)==MeasureSpec.EXACTLY
+                &&MeasureSpec.getMode(heightSpec)==MeasureSpec.EXACTLY){
+                int width=Math.max(0,MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight());
+                int height=Math.max(0,MeasureSpec.getSize(heightSpec)-getPaddingTop()-getPaddingBottom());
+                int gameHeight=KeypadLayout.gameHeight(width,height,dp(270));
+                LinearLayout.LayoutParams gameParams=(LinearLayout.LayoutParams)getChildAt(0).getLayoutParams();
+                LinearLayout.LayoutParams padParams=(LinearLayout.LayoutParams)getChildAt(1).getLayoutParams();
+                gameParams.height=gameHeight;gameParams.weight=0;
+                padParams.height=height-gameHeight;padParams.weight=0;
+            }
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+    /** One gesture owner across the entire keypad. Sliding across gaps releases
+     * the previous key, then entering another key presses it without a new tap. */
+    private final class TouchKeypad extends LinearLayout {
+        private int pointer=-1;
+        private final Rect hit=new Rect();
+        TouchKeypad(){super(MainActivity.this);}
+        void forgetPointer(){pointer=-1;}
+        private PhoneKey at(float x,float y){
+            for(PhoneKey key:keys){
+                if(!key.isShown())continue;
+                hit.set(0,0,key.getWidth(),key.getHeight());
+                offsetDescendantRectToMyCoords(key,hit);
+                if(x>=hit.left&&x<hit.right&&y>=hit.top&&y<hit.bottom)return key;
+            }
+            return null;
+        }
+        private void moveTo(float x,float y){
+            PhoneKey next=at(x,y);
+            if(next==activeKey)return;
+            if(next==null){if(activeKey!=null)release(activeKey);}
+            else press(next);
+        }
+        private void end(boolean click){
+            PhoneKey last=activeKey;
+            if(last!=null){
+                release(last);
+                if(click){
+                    last.touchClick=true;
+                    try{last.performClick();}finally{last.touchClick=false;}
+                }
+            }
+            forgetPointer();
+        }
+        @Override public boolean dispatchTouchEvent(MotionEvent event){
+            int action=event.getActionMasked(),index=event.getActionIndex();
+            if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+                if(!RuntimeBridge.isActive()){end(false);return true;}
+                pointer=event.getPointerId(index);
+                moveTo(event.getX(index),event.getY(index));
+                return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL){if(pointer!=-1)end(false);return true;}
+            if(pointer==-1)return true; // hardware/focus reset invalidated this gesture
+            if(action==MotionEvent.ACTION_MOVE){
+                int i=event.findPointerIndex(pointer);
+                if(i<0)end(false);
+                else moveTo(event.getX(i),event.getY(i));
+                return true;
+            }
+            if((action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP)
+                &&event.getPointerId(index)==pointer)end(true);
+            return true;
         }
     }
     private final class PhoneKey extends LinearLayout {

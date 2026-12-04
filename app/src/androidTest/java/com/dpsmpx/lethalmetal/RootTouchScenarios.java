@@ -77,6 +77,30 @@ final class RootTouchScenarios {
         try{
             check(((Number)ReferenceObjectScenarios.get(game,"mCurrentMainMenuOption")).intValue()==0,"mixed input menu cursor");
         }catch(Exception e){throw new AssertionError(e);}
-        System.out.println("PASS: root-dispatched touch, drag-out release, cancel, mixed hardware input and real menu navigation");
+        // Slide from DOWN to UP without lifting a finger; one menu step each.
+        down=SystemClock.uptimeMillis();
+        send(ins,a,56,MotionEvent.ACTION_DOWN,down,false);
+        SessionReplay.frames(game,3);pressed(ins,a,56,true);
+        send(ins,a,50,MotionEvent.ACTION_MOVE,down,false);
+        pressed(ins,a,56,false);pressed(ins,a,50,true);
+        SessionReplay.frames(game,3);
+        send(ins,a,50,MotionEvent.ACTION_UP,down,false);
+        pressed(ins,a,50,false);
+        SessionReplay.frames(game,3);
+        try{
+            check(((Number)ReferenceObjectScenarios.get(game,"mCurrentMainMenuOption")).intValue()==0,"slide down/up menu cursor");
+        }catch(Exception e){throw new AssertionError(e);}
+        // A gesture can leave the keypad and return without a second ACTION_DOWN.
+        down=SystemClock.uptimeMillis();
+        send(ins,a,56,MotionEvent.ACTION_DOWN,down,false);
+        SessionReplay.frames(game,3);
+        send(ins,a,56,MotionEvent.ACTION_MOVE,down,true);pressed(ins,a,56,false);
+        send(ins,a,50,MotionEvent.ACTION_MOVE,down,false);pressed(ins,a,50,true);
+        SessionReplay.frames(game,3);
+        send(ins,a,50,MotionEvent.ACTION_CANCEL,down,false);pressed(ins,a,50,false);
+        try{
+            check(((Number)ReferenceObjectScenarios.get(game,"mCurrentMainMenuOption")).intValue()==0,"slide re-entry cursor");
+        }catch(Exception e){throw new AssertionError(e);}
+        System.out.println("PASS: root touch, cross-key slide, re-entry, cancel, hardware interruption and menu navigation");
     }
 }

@@ -45,6 +45,10 @@ final class GameplaySmoke {
             check(game!=null&&pad!=null&&game.getHeight()>0&&pad.getHeight()>0,"layout measured");
             int[] g=new int[2],p=new int[2];game.getLocationOnScreen(g);pad.getLocationOnScreen(p);
             check(g[1]+game.getHeight()<=p[1],"keypad must be below game");
+            int reserve=Math.round(270*activity.getResources().getDisplayMetrics().density);
+            int expected=KeypadLayout.gameHeight(game.getWidth(),game.getHeight()+pad.getHeight(),reserve);
+            check(game.getHeight()==expected,"adaptive game/keypad split");
+            check(game.getHeight()<=(game.getWidth()*65+95)/96,"no unnecessary vertical letterbox");
             for(int code:new int[]{49,50,51,52,53,54,55,56,57,42,48,35,-6,-7}){
                 android.view.View key=decor.findViewWithTag("key:"+code);
                 check(key!=null&&key.getWidth()>0&&key.getHeight()>0,"visible key "+code);
