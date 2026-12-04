@@ -31,9 +31,16 @@ final class DeterministicRouteScenarios {
     private static final class Run {
         final List<Integer> keys=new ArrayList<>();
         final List<String> rows=new ArrayList<>();
+        final List<String> combatRows=new ArrayList<>();
         int maxX,minY=400,launchX,aliveMaxX,finishX,finishHp,finishAmmo,finishScreen;
         boolean crossed,aliveCrossed,finish,firstShooterDefeated,firstLiftActivated;
-        int firstCrossTick=-1,finishY,finishAction;
+        int firstCrossTick=-1,finishY,finishAction,shooterHp,initialShooterHp,shooterX,shooterY;
+        int combatScore(){
+            return (finish?1000000:0)+(finishHp>0?100000:0)+(firstLiftActivated?30000:0)
+                +(firstShooterDefeated?15000:0)+(aliveCrossed?3000:0)
+                +Math.max(0,initialShooterHp-shooterHp)*2200+finishX*12+aliveMaxX*2
+                +finishHp*550+finishAmmo*20-Math.abs(finishY-332)*2;
+        }
         int continuationScore(){
             return (finish?1000000:0)+(finishHp>0?100000:0)+(firstLiftActivated?30000:0)
                 +(firstShooterDefeated?10000:0)+(aliveCrossed?5000:0)
@@ -95,11 +102,19 @@ final class DeterministicRouteScenarios {
             run.finishAction=p().getDiagnosticAction();
             // The first shooter is the original object whose patrol origin is x=238.
             boolean shooterAlive=false;
+            run.shooterHp=0;
             for(Object object:map.mObjectManager.mObjects){
                 if(object instanceof engine.CObjAIShooter &&
-                    ((Number)ReferenceObjectScenarios.get(object,"mStartX")).intValue()==238 &&
-                    ((engine.CObjAIShooter)object).GetHP()>0 &&
-                    !((engine.CObjAIShooter)object).GetTerminated())shooterAlive=true;
+                    ((Number)ReferenceObjectScenarios.get(object,"mStartX")).intValue()==238){
+                    engine.CObjAIShooter shooter=(engine.CObjAIShooter)object;
+                    run.shooterHp=Math.max(0,shooter.GetHP());
+                    run.shooterX=shooter.GetMidX();run.shooterY=shooter.GetMidY();
+                    shooterAlive=run.shooterHp>0&&!shooter.GetTerminated();
+                }
+            }
+            if(run.keys.isEmpty()){
+                check(shooterAlive,"original first shooter identified");
+                run.initialShooterHp=run.shooterHp;
             }
             run.firstShooterDefeated|=!shooterAlive;
             engine.CObjTouchElevator lift=map.mObjectManager.GetElevator(2);
@@ -120,6 +135,7 @@ final class DeterministicRouteScenarios {
             run.rows.add(run.keys.size()+","+key+","+screen()+","+x()+","+y()+","+p().GetHP()+","+p().mAmmo+
                 ","+p().getDiagnosticAction()+","+map.mObjectManager.GetCount()+","+map.mObjectManager.mBullets.size()+
                 ","+map.GetViewX()+","+map.GetViewY()+","+run.firstShooterDefeated+","+run.firstLiftActivated);
+            run.combatRows.add(run.rows.get(run.rows.size()-1)+","+run.shooterHp+","+run.shooterX+","+run.shooterY);
         }
         boolean canStep()throws Exception{return live()&&run.keys.size()<budget;}
         void input(int key,int count)throws Exception{
@@ -166,6 +182,7 @@ final class DeterministicRouteScenarios {
                 tick(expected.keys.get(i));
                 check(run.rows.get(i).equals(expected.rows.get(i)),"route replay divergence at tick "+i+
                     " expected="+expected.rows.get(i)+" actual="+run.rows.get(i));
+                check(run.combatRows.get(i).equals(expected.combatRows.get(i)),"combat telemetry replay divergence at tick "+i);
             }
         }
         void replay(Run expected)throws Exception{
@@ -173,6 +190,23 @@ final class DeterministicRouteScenarios {
             check(run.maxX==expected.maxX&&run.aliveMaxX==expected.aliveMaxX&&run.finish==expected.finish
                 &&run.firstShooterDefeated==expected.firstShooterDefeated&&run.firstLiftActivated==expected.firstLiftActivated,
                 "route replay summary");
+        }
+        void shortCombat(int index)throws Exception{
+            // Sample shorter action windows so the previous 22-tick fire/idle macros
+            // do not hide intermediate states or force a vulnerable long hold.
+            switch(index){
+                case 0:input(0,4);break;
+                case 1:input(0,8);break;
+                case 2:input(FIRE,4);break;
+                case 3:input(FIRE,8);break;
+                case 4:input(512,4);break;
+                case 5:input(UP,4);break;
+                case 6:input(RIGHT,6);break;
+                case 7:input(LEFT,6);break;
+                case 8:input(JUMP,6);break;
+                case 9:input(ROLL,6);break;
+                default:throw new AssertionError("short combat maneuver");
+            }
         }
         void maneuver(int index)throws Exception{
             switch(index){
@@ -205,7 +239,10 @@ final class DeterministicRouteScenarios {
             PrintWriter summary=new PrintWriter(new File(dir,"deterministic-summary.txt"),"UTF-8");
             PrintWriter branches=new PrintWriter(new File(dir,"continuation-attempts.csv"),"UTF-8");
             PrintWriter extended=new PrintWriter(new File(dir,"continuation-route.csv"),"UTF-8");
-            PrintWriter result=new PrintWriter(new File(dir,"continuation-summary.txt"),"UTF-8")){
+            PrintWriter result=new PrintWriter(new File(dir,"continuation-summary.txt"),"UTF-8");
+            PrintWriter combat=new PrintWriter(new File(dir,"combat-attempts.csv"),"UTF-8");
+            PrintWriter combatTrace=new PrintWriter(new File(dir,"combat-route.csv"),"UTF-8");
+            PrintWriter combatSummary=new PrintWriter(new File(dir,"combat-summary.txt"),"UTF-8")){
             RuntimeBridge.setActive(false);
             sound.setBoolean(feedback,false);
             Constructor<GameScreen> c=GameScreen.class.getDeclaredConstructor();c.setAccessible(true);
@@ -307,6 +344,60 @@ final class DeterministicRouteScenarios {
                 check(driver.image.bitmap.compress(Bitmap.CompressFormat.PNG,100,file),"continuation PNG");
             }
             check(!branches.checkError()&&!extended.checkError()&&!result.checkError(),"continuation reports");
+
+            // Preserve the known keypad control route; this independent search can
+            // prefer damage to the first enemy even if it temporarily costs progress.
+            Run combatBest=extendedBest;
+            List<Run> frontier=new ArrayList<>();
+            for(int offset:new int[]{0,6,12}){
+                driver.replayPrefix(extendedBest,Math.max(1,extendedBest.keys.size()-offset));
+                if(driver.run.finishHp>0&&!driver.run.finish)frontier.add(driver.run);
+            }
+            int combatBranches=0;
+            combat.println("branch,round,parent_ticks,maneuver,ticks,x,y,hp,ammo,shooter_hp,shooter_x,shooter_y,shooter_defeated,lift_activated,finish,score");
+            for(int round=0;round<4&&!frontier.isEmpty()&&!combatBest.finish;round++){
+                List<Run> candidates=new ArrayList<>();
+                for(Run seed:frontier){
+                    if(seed.keys.size()>=EXTENDED_LIMIT)continue;
+                    for(int action=0;action<10;action++){
+                        driver.replay(seed);driver.shortCombat(action);
+                        Run candidate=driver.run;
+                        combat.println((combatBranches++)+","+round+","+seed.keys.size()+","+action+","+candidate.keys.size()+","+
+                            candidate.finishX+","+candidate.finishY+","+candidate.finishHp+","+candidate.finishAmmo+","+
+                            candidate.shooterHp+","+candidate.shooterX+","+candidate.shooterY+","+candidate.firstShooterDefeated+","+
+                            candidate.firstLiftActivated+","+candidate.finish+","+candidate.combatScore());combat.flush();
+                        if(candidate.combatScore()>combatBest.combatScore())combatBest=candidate;
+                        if(candidate.finishHp>0&&!candidate.finish&&candidate.keys.size()<EXTENDED_LIMIT)candidates.add(candidate);
+                    }
+                }
+                candidates.sort((l,r)->Integer.compare(r.combatScore(),l.combatScore()));
+                frontier=new ArrayList<>();
+                java.util.Set<String> seen=new java.util.HashSet<>();
+                for(Run candidate:candidates){
+                    String sig=candidate.finishX+":"+candidate.finishY+":"+candidate.finishHp+":"+candidate.finishAmmo+":"+
+                        candidate.finishAction+":"+candidate.shooterHp+":"+candidate.shooterX+":"+candidate.shooterY+":"+
+                        candidate.keys.size()+":"+candidate.firstLiftActivated;
+                    if(seen.add(sig))frontier.add(candidate);
+                    if(frontier.size()==3)break;
+                }
+            }
+            driver.replay(combatBest);
+            combatTrace.println(header+",first_shooter_hp,first_shooter_x,first_shooter_y");
+            for(String row:driver.run.combatRows)combatTrace.println(row);
+            combatSummary.println("combat_branches="+combatBranches);
+            combatSummary.println("combat_ticks="+combatBest.keys.size());
+            combatSummary.println("combat_initial_shooter_hp="+combatBest.initialShooterHp);
+            combatSummary.println("combat_end_shooter_hp="+combatBest.shooterHp);
+            combatSummary.println("combat_end_player_hp="+combatBest.finishHp);
+            combatSummary.println("combat_end_player_ammo="+combatBest.finishAmmo);
+            combatSummary.println("combat_alive_max_x="+combatBest.aliveMaxX);
+            combatSummary.println("combat_end_x="+combatBest.finishX);
+            combatSummary.println("combat_end_y="+combatBest.finishY);
+            combatSummary.println("combat_shooter_defeated="+combatBest.firstShooterDefeated);
+            combatSummary.println("combat_lift_activated="+combatBest.firstLiftActivated);
+            combatSummary.println("combat_finish="+combatBest.finish);
+            combatSummary.println("combat_exact_trace_replay=true");
+            check(!combat.checkError()&&!combatTrace.checkError()&&!combatSummary.checkError(),"combat reports");
             check(game.getFrameCount()==0,"detached background worker must not advance");
             check(!attempts.checkError()&&!trace.checkError()&&!summary.checkError(),"deterministic reports");
         }finally{
