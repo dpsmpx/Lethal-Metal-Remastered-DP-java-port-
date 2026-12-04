@@ -39,7 +39,9 @@ public final class GraphicsInstrumentation extends Instrumentation {
             verifyResourceCache();
             AudioScenarios.run();
             engine.EngineScenarios.run();
+            SaveRecoveryScenarios.run();
             GameplaySmoke.run(this);
+            LifecycleScenarios.run(this);
             result.putString("stream","PASS: software Canvas, clipping, alpha, scaling, original sprite and font; engine scenarios; RMS checkpoint; real Activity boot, menus, original map and pause/resume\n");
             finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}

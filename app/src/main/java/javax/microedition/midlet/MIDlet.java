@@ -6,7 +6,12 @@ public abstract class MIDlet {
     protected abstract void destroyApp(boolean unconditional) throws MIDletStateChangeException;
     public final void launch() throws MIDletStateChangeException { startApp(); }
     public final void notifyDestroyed() {
-        if (RuntimeBridge.screen instanceof ui.GameScreen) ((ui.GameScreen)RuntimeBridge.screen).setRunning(false);
-        if (RuntimeBridge.activity != null) RuntimeBridge.activity.runOnUiThread(() -> { if(RuntimeBridge.activity!=null) RuntimeBridge.activity.finish(); });
+        javax.microedition.lcdui.Canvas oldScreen=RuntimeBridge.screen;
+        com.dpsmpx.lethalmetal.MainActivity owner=RuntimeBridge.activity;
+        if(oldScreen instanceof ui.GameScreen)((ui.GameScreen)oldScreen).setRunning(false);
+        RuntimeBridge.wakeWorker();
+        if(owner!=null)owner.runOnUiThread(()->{
+            if(RuntimeBridge.activity==owner&&RuntimeBridge.screen==oldScreen)owner.finish();
+        });
     }
 }

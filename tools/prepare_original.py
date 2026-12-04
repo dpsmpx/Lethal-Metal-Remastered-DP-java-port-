@@ -248,22 +248,36 @@ for p in java.rglob("*.java"):
     }
   }
 
+  private int readOption(RecordStore r, int id) {
+    try {
+      return Integer.parseInt(new String(r.getRecord(id), java.nio.charset.StandardCharsets.UTF_8));
+    } catch (RecordStoreException | NumberFormatException e) {
+      return Integer.MIN_VALUE;
+    }
+  }
+
   public synchronized Options loadGameOptions() {
+    int x = Integer.MIN_VALUE, y = Integer.MIN_VALUE, level = Integer.MIN_VALUE;
+    int fresh = Integer.MIN_VALUE, sound = Integer.MIN_VALUE;
     try {
       RecordStore r = RecordStore.openRecordStore(mGameOptionsName, false);
-      int x = Integer.parseInt(new String(r.getRecord(xId), java.nio.charset.StandardCharsets.UTF_8));
-      int y = Integer.parseInt(new String(r.getRecord(yId), java.nio.charset.StandardCharsets.UTF_8));
-      byte level = Byte.parseByte(new String(r.getRecord(levelNoID), java.nio.charset.StandardCharsets.UTF_8));
-      byte fresh = Byte.parseByte(new String(r.getRecord(isNewLevelID), java.nio.charset.StandardCharsets.UTF_8));
-      byte sound = Byte.parseByte(new String(r.getRecord(isSoundID), java.nio.charset.StandardCharsets.UTF_8));
+      x = readOption(r, xId);
+      y = readOption(r, yId);
+      level = readOption(r, levelNoID);
+      fresh = readOption(r, isNewLevelID);
+      sound = readOption(r, isSoundID);
       r.closeRecordStore();
-      if (level != 1 || (fresh != 0 && fresh != 1) || (sound != 0 && sound != 1)) throw new NumberFormatException("Invalid checkpoint");
-      return new Options(x,y,level,fresh != 0,sound);
-    } catch (RecordStoreException | NumberFormatException e) {
-      Options defaults = new Options(0,0,(byte)1,true,(byte)0);
-      saveGameOptions(defaults);
-      return defaults;
+    } catch (RecordStoreException e) {
+      // Missing or damaged store is repaired below.
     }
+    boolean validSound = sound == 0 || sound == 1;
+    boolean validCheckpoint = level == 1 && (fresh == 0 || fresh == 1)
+        && x >= 0 && x < 400 && y >= 0 && y < 400;
+    Options result = validCheckpoint
+        ? new Options(x,y,(byte)level,fresh != 0,(byte)(validSound ? sound : 0))
+        : new Options(0,0,(byte)1,true,(byte)(validSound ? sound : 0));
+    if (!validCheckpoint || !validSound) saveGameOptions(result);
+    return result;
   }
 """ + s[end:]
     p.write_text(s, encoding="utf-8")

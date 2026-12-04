@@ -31,6 +31,14 @@ public final class RecordStore {
     public void setRecord(int id,byte[] b,int offset,int length)throws RecordStoreException{
         if(id<=0)throw new RecordStoreException("Invalid record");if(!prefs().edit().putString(prefix+id,Base64.encodeToString(Arrays.copyOfRange(b,offset,offset+length),Base64.NO_WRAP)).putInt(prefix+"count",Math.max(id,prefs().getInt(prefix+"count",0))).commit())throw new RecordStoreException("Write failed");
     }
-    public byte[] getRecord(int id)throws RecordStoreException{String value=prefs().getString(prefix+id,null);if(value==null)throw new RecordStoreException("No record "+id);return Base64.decode(value,Base64.DEFAULT);}
+    public byte[] getRecord(int id)throws RecordStoreException{
+        try{
+            String value=prefs().getString(prefix+id,null);
+            if(value==null)throw new RecordStoreException("No record "+id);
+            return Base64.decode(value,Base64.DEFAULT);
+        }catch(IllegalArgumentException | ClassCastException e){
+            throw new RecordStoreException("Corrupted record "+id);
+        }
+    }
     public void closeRecordStore()throws RecordStoreException{}
 }
