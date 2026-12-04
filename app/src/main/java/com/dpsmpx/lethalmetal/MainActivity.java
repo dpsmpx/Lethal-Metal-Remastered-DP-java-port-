@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
         @Override public void onInputDeviceRemoved(int id){releaseDevice(id);}
     };
     private int shownScreen=Integer.MIN_VALUE;
+    private boolean shownTestMode;
     private UseHint shownUseHint=UseHint.NONE;
     private final SingleKeyInput input=new SingleKeyInput(this::send);
     private static final int PANEL=0xff171b21, KEY=0xff303842, TEXT=0xfff0f3f6, ACCENT=0xffb1d5b5;
@@ -386,6 +387,12 @@ public final class MainActivity extends Activity {
                 if(key.code==48)hint=shownUseHint.label;
                 else if(key.code==53)hint="FIRE";
                 else if(key.code==-7)hint="PAUSE";
+                if(shownTestMode){
+                    if(key.code==50)hint="FLY UP";
+                    if(key.code==52)hint="FLY LEFT";
+                    if(key.code==54)hint="FLY RIGHT";
+                    if(key.code==56)hint="FLY DOWN";
+                }
             }else{
                 hint="";
                 boolean menu=screen==ui.GameScreen.GS_MAIN_MENU||screen==ui.GameScreen.GS_OPTIONS_MENU
@@ -417,8 +424,14 @@ public final class MainActivity extends Activity {
                 ui.GameScreen game=(ui.GameScreen)screen;
                 int next=game.getPublishedScreen();
                 UseHint hint=game.getPublishedUseHint();
-                if(next!=shownScreen||hint!=shownUseHint){
-                    shownScreen=next;shownUseHint=hint;
+                boolean test=game.isPublishedTestMode();
+                if(test&&next==ui.GameScreen.GS_GAME){
+                    p.setColor(0xffe6c46a);p.setTextSize(dp(11));p.setTypeface(Typeface.DEFAULT_BOLD);
+                    c.drawText("TEST",dst.left+dp(4),dst.bottom-dp(4),p);
+                    p.setColor(Color.WHITE);
+                }
+                if(next!=shownScreen||hint!=shownUseHint||test!=shownTestMode){
+                    shownScreen=next;shownUseHint=hint;shownTestMode=test;
                     // Update layout outside onDraw and only on changed state.
                     post(MainActivity.this::updateHints);
                 }

@@ -72,6 +72,8 @@ final class ProcessRestartScenarios {
             check(engine.CFeedback.getInstance().getSoundState(),"sound restored to live engine");
             tap(ins,activity,56);
             SessionReplay.frames(game,3);
+            tap(ins,activity,56);
+            SessionReplay.frames(game,3);
             tap(ins,activity,53);
             await(()->game.getPublishedScreen()==GameScreen.GS_GAME&&game.getPublishedPosition()!=Long.MIN_VALUE,"Continue loads original map");
             long position=game.getPublishedPosition();

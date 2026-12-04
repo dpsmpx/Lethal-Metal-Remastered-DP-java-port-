@@ -218,6 +218,34 @@ public final class ModernGameplayScenarios {
         p.SetHP(0);
         check(!p.canBufferAction(8192)&&!p.canBufferAction(64),"dead player cancels pending action");
     }
+    private static void testerMode(){
+        CLevel l=fresh();
+        OptionsStore.getInstance().saveGameOptions(new Options(298,129,(byte)1,false,(byte)0));
+        l.setTestMode(true);l.ReadMap();
+        CObjPlayer p=l.mPlayer;retain(l,p);
+        check(Math.abs(p.GetMidX()-298)>32,"Test ignores ordinary checkpoint");
+        CObjTriggerSave trigger=new CObjTriggerSave(p.mBB.mLeft,p.mBB.mTop,1);
+        trigger.ManageObjCollision(p);
+        Options after=OptionsStore.getInstance().loadGameOptions();
+        check(after.getX()==298&&after.getY()==129&&!after.isNewLevel(),"Test checkpoint does not overwrite save");
+        check(p.isTestMode(),"test session flag");
+        p.SetHP(-100);check(p.GetHP()==3&&!p.GetTerminated(),"infinite health");
+        int x=p.GetMidX(),y=p.GetMidY();
+        p.ComputeResponsiveAction(32);check(p.isNoclip()&&p.GetMidX()==x+3,"noclip right");
+        int px=p.GetMidX(),py=p.GetMidY();
+        p.Update();p.ManageTileCollision();p.EndCollision();
+        check(p.GetMidX()==px&&p.GetMidY()==py,"noclip suppresses physics while held");
+        p.ComputeResponsiveAction(16);check(p.GetMidX()==x,"noclip left");
+        p.ComputeResponsiveAction(4096);check(p.GetMidY()==y-3,"noclip up");
+        p.ComputeResponsiveAction(512);check(p.GetMidY()==y,"noclip down");
+        p.ComputeResponsiveAction(0);check(!p.isNoclip(),"release restores physics");
+        check(p.Does(CObjPlayer.A_FALL_LEFT)||p.Does(CObjPlayer.A_FALL_RIGHT),"release restores falling state");
+        feet(p,80,350);p.mCollisionCount=1;p.mTimeReload=p.mTimeReloadMax;
+        p.ComputeResponsiveAction(256);
+        for(int i=0;i<120&&p.Does(CObjPlayer.A_DRAW_WEAPON_RIGHT);i++)p.Update();
+        check(p.Does(CObjPlayer.A_FIRE_RIGHT)&&p.mAmmo==5,"infinite ammo on completed shot");
+        l.setTestMode(false);p.SetHP(2);check(p.GetHP()==2,"normal damage restored");
+    }
     public static void run()throws Exception{
         Options saved=OptionsStore.getInstance().loadGameOptions();
         File dir=new File(RuntimeBridge.context.getFilesDir(),"qa-session");
@@ -283,6 +311,8 @@ public final class ModernGameplayScenarios {
             bufferedActionWindows();
             out.println("buffered_reload_landing_and_roll=pass");
             out.println("contextual_use_and_release_repress=pass");
+            testerMode();
+            out.println("tester_mode_local_flight_health_ammo=pass");
             out.println("result=pass");check(!out.checkError(),"modern QA report");
         }finally{OptionsStore.getInstance().saveGameOptions(saved);}
     }

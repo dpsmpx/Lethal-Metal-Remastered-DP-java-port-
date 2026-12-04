@@ -5,7 +5,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -128,3 +128,17 @@ jobs:
             app/build/outputs/apk/androidTest/debug/*.apk
             dist/lethal-metal-corresponding-source.tar.gz
           if-no-files-found: error
+
+      - name: Publish signed tester release 0.2.2
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! grep -Fq "versionName '0.2.2'" app/build.gradle; then exit 0; fi
+          if gh release view v0.2.2 >/dev/null 2>&1; then
+            echo "v0.2.2 already published; existing release is immutable."
+            exit 0
+          fi
+          gh release create v0.2.2 dist/lethal-metal-release.apk dist/SHA256SUMS.txt dist/lethal-metal-corresponding-source.tar.gz --target "$GITHUB_SHA" --title "Lethal Metal Remastered 0.2.2" --notes "Tester mode below New Game: infinite health and ammunition, hold 2/4/6/8 for noclip, release to restore physics. Test sessions do not overwrite normal checkpoints. Original lift mechanics, adjustable keypad and gameplay audio retained. Unofficial noncommercial port; corresponding GPL source and original asset notices included."

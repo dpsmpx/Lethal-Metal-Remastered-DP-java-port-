@@ -52,8 +52,9 @@ final class RuntimeTimingScenarios {
             awaitFrame(game,wakeFrame+1,1000);
             out.println("resume_next_frame,"+(SystemClock.elapsedRealtime()-wakeStart)+",ms");
 
-            // Enter Options from main menu using two DOWN presses and FIRE.
+            // Enter Options from main menu using three DOWN presses and FIRE.
             // Immediately back from Options with DOWN then FIRE, no six-tick lockout.
+            tap(ins,activity,56);awaitFrame(game,game.getFrameCount()+3,1500);
             tap(ins,activity,56);awaitFrame(game,game.getFrameCount()+3,1500);
             tap(ins,activity,56);awaitFrame(game,game.getFrameCount()+3,1500);
             long before=game.getFrameCount();
@@ -70,6 +71,7 @@ final class RuntimeTimingScenarios {
             while(game.getPublishedScreen()!=GameScreen.GS_MAIN_MENU&&SystemClock.elapsedRealtime()<end)SystemClock.sleep(5);
             check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"immediate options exit");
             // Restore initial main-menu selection (Options -> Continue -> New Game).
+            tap(ins,activity,50);awaitFrame(game,game.getFrameCount()+3,1500);
             tap(ins,activity,50);awaitFrame(game,game.getFrameCount()+3,1500);
             tap(ins,activity,50);awaitFrame(game,game.getFrameCount()+3,1500);
             check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"main menu restored");

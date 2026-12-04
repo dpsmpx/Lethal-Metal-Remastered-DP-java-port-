@@ -68,8 +68,8 @@ final class RootTouchScenarios {
         pressed(ins,a,56,false);
         send(ins,a,56,MotionEvent.ACTION_UP,down,true);
         SessionReplay.frames(game,3);
-        // First down was processed once; second down selects Options.
-        tap(ins,a,game,56);tap(ins,a,game,53);
+        // First down was processed once; two more select Options.
+        tap(ins,a,game,56);tap(ins,a,game,56);tap(ins,a,game,53);
         check(game.getPublishedScreen()==GameScreen.GS_OPTIONS_MENU,"root dispatch options entry");
         down=SystemClock.uptimeMillis();
         send(ins,a,56,MotionEvent.ACTION_DOWN,down,false);
@@ -80,7 +80,7 @@ final class RootTouchScenarios {
         SessionReplay.frames(game,3);
         tap(ins,a,game,53);
         check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"cancel must not latch down key");
-        tap(ins,a,game,50);tap(ins,a,game,50);
+        tap(ins,a,game,50);tap(ins,a,game,50);tap(ins,a,game,50);
         check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"main menu restored");
         // A hardware direction interrupts an actual touch hold even if a keypad view has focus.
         down=SystemClock.uptimeMillis();

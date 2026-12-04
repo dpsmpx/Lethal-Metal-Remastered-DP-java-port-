@@ -65,3 +65,6 @@ Verify key labels change between main menu, gameplay, pause and story/help scree
 
 ## 0.2.1-dev — manual feedback follow-up (supersedes earlier manual lift instructions)
 Use 5 beside the original terminal, then board the called lift; departure is automatic. Key 0 is only optional pickup; walking over items still works. Check all four lifts without automated traversal. Enable SOUND in original options; listen for the original title cue, new looping gameplay music and shot, pickup, hit and lift effects. Test pause/resume, sound off and leaving the app. Use KEYPAD SIZE between viewport and keys: compare 40%, 65%, 100%, ensure viewport unchanged and setting survives restart.
+
+## Tester mode
+Select TEST under NEW GAME. Hold 2/4/6/8 to fly up/left/right/down, release to restore gravity/collisions. Fire repeatedly and take damage; health/ammo remain full. Exit via pause main menu and Continue; verify normal save remains intact and normal physics/damage return. Do not automate traversal.

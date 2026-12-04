@@ -140,8 +140,24 @@ final class GameplaySmoke {
             AudioFocusScenarios.run(instrumentation);
             RuntimeTimingScenarios.run(instrumentation,activity,game,bootMs);
             RootTouchScenarios.run(instrumentation,activity,game);
+            // Verify Test entry and exit without playing through the map.
+            Options savedBeforeTest=OptionsStore.getInstance().loadGameOptions();
+            tap(instrumentation,activity,game,56);
+            tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
+            check(game.isPublishedTestMode(),"Test directly after New Game");
+            verifyHint(instrumentation,activity,50,"FLY UP");
+            verifyHint(instrumentation,activity,54,"FLY RIGHT");
+            tap(instrumentation,activity,game,-7);screen(game,GameScreen.GS_PAUSE_MENU);
+            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);
+            tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
+            check(!game.isPublishedTestMode(),"Test mode ends on main menu");
+            Options afterTest=OptionsStore.getInstance().loadGameOptions();
+            check(savedBeforeTest.getX()==afterTest.getX()&&savedBeforeTest.getY()==afterTest.getY()
+                &&savedBeforeTest.isNewLevel()==afterTest.isNewLevel()
+                &&savedBeforeTest.getLevelNo()==afterTest.getLevelNo(),"Test does not overwrite ordinary save");
+            tap(instrumentation,activity,game,50); // return cursor to New Game
             // Options, help and credits via the original menu state machine.
-            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_OPTIONS_MENU);
+            tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_OPTIONS_MENU);
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_HELP);
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
