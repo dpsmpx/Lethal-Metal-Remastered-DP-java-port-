@@ -6,6 +6,7 @@ android {
         applicationId 'com.dpsmpx.lethalmetal'
         minSdk 23
         targetSdk 35
+        testInstrumentationRunner 'com.dpsmpx.lethalmetal.GraphicsInstrumentation'
         versionCode 1
         versionName '0.1.0-dev'
     }

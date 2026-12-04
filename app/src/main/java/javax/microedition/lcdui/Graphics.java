@@ -1,5 +1,6 @@
 package javax.microedition.lcdui;
 import android.graphics.Paint;
+import android.graphics.Rect;
 public final class Graphics {
     public static final int HCENTER=1,VCENTER=2,LEFT=4,RIGHT=8,TOP=16,BOTTOM=32,BASELINE=64;
     public final android.graphics.Canvas canvas;
@@ -13,6 +14,6 @@ public final class Graphics {
     public void drawImage(Image image,int x,int y,int anchor){
         if((anchor&RIGHT)!=0)x-=image.getWidth();else if((anchor&HCENTER)!=0)x-=image.getWidth()/2;
         if((anchor&BOTTOM)!=0)y-=image.getHeight();else if((anchor&VCENTER)!=0)y-=image.getHeight()/2;
-        canvas.drawBitmap(image.bitmap,x,y,paint);
+        canvas.drawBitmap(image.bitmap,null,new Rect(x,y,x+image.getWidth(),y+image.getHeight()),paint);
     }
 }

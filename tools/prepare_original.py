@@ -54,6 +54,13 @@ for p in java.rglob("*.java"):
   public void setText(String _text)""")
         # The first matching line is inside the constructor catch; later ones are commented-out catches.
         s = s.replace("      //e.printStackTrace();", "      e.printStackTrace();", 1)
+    if p.name == "CXSprite.java":
+        # The original 2x loop omitted the final column and allocated a row on every draw.
+        start = s.index("       short[] lLine = new short[lW * 2];")
+        end = s.index("\n     }", start)
+        s = s[:start] + """       DirectUtils.getDirectGraphics(g).drawPixelsScaled(mTempPixels, true, 0, lW,
+                                                   _x, _y, lW, lH, _effect,
+                                                   DirectGraphics.TYPE_USHORT_4444_ARGB, 2);""" + s[end:]
     if p.name == "CFeedback.java":
         # Reference data has no STIT chunk; Android uses the supplied original MIDI instead.
         start = s.index("    // load the sounds from disk", s.index("public void addSound"))

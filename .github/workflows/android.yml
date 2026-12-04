@@ -30,13 +30,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Validate original resources and host input regression tests
+      - name: Validate original resources and host input/rendering regression tests
         run: |
           python3 tools/verify_original.py
           mkdir -p "$RUNNER_TEMP/host-tests"
-          javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java tools/tests/InputBufferTest.java
+          javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java app/src/main/java/com/nokia/mid/ui/PixelRaster.java tools/tests/InputBufferTest.java tools/tests/PixelRasterTest.java
           java -cp "$RUNNER_TEMP/host-tests" InputBufferTest
-      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+          java -cp "$RUNNER_TEMP/host-tests" PixelRasterTest
+      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
       - name: Build unsigned release APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: gradle --no-daemon :app:assembleRelease
@@ -88,5 +89,6 @@ jobs:
           name: lethal-metal-debug
           path: |
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
             dist/lethal-metal-corresponding-source.tar.gz
           if-no-files-found: error
