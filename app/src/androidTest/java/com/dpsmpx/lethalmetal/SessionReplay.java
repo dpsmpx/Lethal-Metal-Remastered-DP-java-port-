@@ -14,14 +14,14 @@ import ui.GameScreen;
 /** Input-only bounded gameplay trace. Never changes the player or game model. */
 final class SessionReplay {
     private static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
-    private static void frames(GameScreen g,int count){
+    static void frames(GameScreen g,int count){
         long goal=g.getFrameCount()+count,limit=SystemClock.elapsedRealtime()+10000;
         while(g.getFrameCount()<goal&&SystemClock.elapsedRealtime()<limit){
             check(g.isRunning(),"replay worker stopped");SystemClock.sleep(20);
         }
         check(g.getFrameCount()>=goal,"replay frame timeout");
     }
-    private static void event(Instrumentation ins,Activity activity,int key,int action,long downTime){
+    static void event(Instrumentation ins,Activity activity,int key,int action,long downTime){
         ins.runOnMainSync(()->{
             View v=activity.getWindow().getDecorView().findViewWithTag("key:"+key);
             check(v!=null,"missing replay key "+key);
@@ -29,14 +29,14 @@ final class SessionReplay {
             try{check(v.dispatchTouchEvent(e),"replay event "+key);}finally{e.recycle();}
         });
     }
-    private static void shot(Instrumentation ins,File directory,String name)throws Exception{
+    static void shot(Instrumentation ins,File directory,String name)throws Exception{
         Bitmap image=ins.getUiAutomation().takeScreenshot();
         check(image!=null,"screenshot "+name);
         try(FileOutputStream stream=new FileOutputStream(new File(directory,name))){
             check(image.compress(Bitmap.CompressFormat.PNG,100,stream),"encode screenshot");
         }finally{image.recycle();}
     }
-    private static void record(PrintWriter out,GameScreen g,String stage,int key){
+    static void record(PrintWriter out,GameScreen g,String stage,int key){
         long pos=g.getPublishedPosition();
         int stats=g.getPublishedStats();
         out.println(SystemClock.elapsedRealtime()+","+stage+","+key+","+g.getFrameCount()+","+g.getPublishedScreen()+","+(int)(pos>>32)+","+(int)pos+","+(stats>>16)+","+(stats&65535));

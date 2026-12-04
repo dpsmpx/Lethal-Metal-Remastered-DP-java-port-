@@ -104,6 +104,7 @@ final class GameplaySmoke {
             tap(instrumentation,activity,game,54);tap(instrumentation,activity,game,49);tap(instrumentation,activity,game,53);tap(instrumentation,activity,game,48);
             check(game.isRunning(),"game stopped on input");
             waitFrames(game,5);
+            RouteProbe.run(instrumentation,activity,game);
             System.out.println("PASS: checkpoint, boot, options, help, credits, new game, pause/resume and input");
         }finally{
             instrumentation.runOnMainSync(activity::finish);
