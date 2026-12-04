@@ -3,7 +3,7 @@ set -euo pipefail
 mkdir -p qa-runtime
 collect() {
   adb logcat -d -t 3000 > qa-runtime/logcat.txt || true
-  for file in reference-parity.csv reference-objects.csv reference-ai.csv reference-frames.csv reference-menus.csv deterministic-route.csv deterministic-attempts.csv deterministic-summary.txt deterministic-end.png parity-port-0.png parity-reference-0.png parity-port-45.png parity-reference-45.png parity-port-90.png parity-reference-90.png timing.csv replay.csv start.png movement.png end.png route.csv route-attempts.csv route-summary.txt route-start.png route-end.png route-step-12.png route-step-24.png route-step-36.png route-step-48.png route-jump-0.png route-jump-1.png route-jump-2.png route-jump-3.png; do
+  for file in reference-parity.csv reference-objects.csv reference-ai.csv reference-frames.csv reference-menus.csv deterministic-route.csv deterministic-attempts.csv deterministic-summary.txt deterministic-end.png continuation-attempts.csv continuation-route.csv continuation-summary.txt continuation-end.png parity-port-0.png parity-reference-0.png parity-port-45.png parity-reference-45.png parity-port-90.png parity-reference-90.png timing.csv replay.csv start.png movement.png end.png route.csv route-attempts.csv route-summary.txt route-start.png route-end.png route-step-12.png route-step-24.png route-step-36.png route-step-48.png route-jump-0.png route-jump-1.png route-jump-2.png route-jump-3.png; do
     if ! adb exec-out run-as com.dpsmpx.lethalmetal cat "files/qa-session/$file" > "qa-runtime/$file"; then
       rm -f "qa-runtime/$file"
     fi
@@ -39,6 +39,10 @@ test -s qa-runtime/deterministic-route.csv
 test -s qa-runtime/deterministic-attempts.csv
 test -s qa-runtime/deterministic-summary.txt
 cat qa-runtime/deterministic-summary.txt
+test -s qa-runtime/continuation-attempts.csv
+test -s qa-runtime/continuation-route.csv
+test -s qa-runtime/continuation-summary.txt
+cat qa-runtime/continuation-summary.txt
 test -s qa-runtime/route.csv
 test -s qa-runtime/route-summary.txt
 cat qa-runtime/route-summary.txt

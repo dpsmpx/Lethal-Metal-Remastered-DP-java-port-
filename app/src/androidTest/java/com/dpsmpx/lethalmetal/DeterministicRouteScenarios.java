@@ -23,7 +23,7 @@ import ui.GameScreen;
  */
 final class DeterministicRouteScenarios {
     private static final int RIGHT=32,LEFT=16,JUMP=16384,FIRE=256,UP=4096,ROLL=128;
-    private static final int LIMIT=220;
+    private static final int LIMIT=220, EXTENDED_LIMIT=400;
     private static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
     private static Method method(String name,Class<?> arg)throws Exception{
         Method m=GameScreen.class.getDeclaredMethod(name,arg);m.setAccessible(true);return m;
@@ -32,7 +32,14 @@ final class DeterministicRouteScenarios {
         final List<Integer> keys=new ArrayList<>();
         final List<String> rows=new ArrayList<>();
         int maxX,minY=400,launchX,aliveMaxX,finishX,finishHp,finishAmmo,finishScreen;
-        boolean crossed,aliveCrossed,finish;
+        boolean crossed,aliveCrossed,finish,firstShooterDefeated,firstLiftActivated;
+        int firstCrossTick=-1,finishY,finishAction;
+        int continuationScore(){
+            return (finish?1000000:0)+(finishHp>0?100000:0)+(firstLiftActivated?30000:0)
+                +(firstShooterDefeated?10000:0)+(aliveCrossed?5000:0)
+                +finishX*12+aliveMaxX*3+finishHp*450+finishAmmo*15
+                -Math.abs(finishY-340)*2;
+        }
         int score(){
             return (finish?1000000:0)+(aliveCrossed?100000:0)+aliveMaxX*100+
                 (finishHp>0?1000:0)+finishHp*10+finishAmmo;
@@ -46,6 +53,7 @@ final class DeterministicRouteScenarios {
         final Image image=Image.createImage(96,65);
         CLevel map;
         Run run;
+        int budget=LIMIT;
         Driver(GameScreen game)throws Exception{
             this.game=game;
             current=ReferenceObjectScenarios.field(game,"mCurrentScreen");
@@ -66,6 +74,7 @@ final class DeterministicRouteScenarios {
             set.invoke(game,GameScreen.GS_GAME);
             map=(CLevel)level.get(game);
             run=new Run();
+            budget=LIMIT;
             check(map!=null&&map.mPlayer!=null&&map.mObjectManager.GetCount()==27,"fresh complete map");
             check(x()<80&&y()>300&&p().GetHP()==3&&p().mAmmo==5,"original spawn and inventory");
             sample();
@@ -75,14 +84,30 @@ final class DeterministicRouteScenarios {
             run.maxX=Math.max(run.maxX,x);run.minY=Math.min(run.minY,y);
             if(hp>0&&(s==GameScreen.GS_GAME||s==GameScreen.GS_TEXT||s==GameScreen.GS_ENDLEVEL)){
                 run.aliveMaxX=Math.max(run.aliveMaxX,x);
-                if(x>207)run.aliveCrossed=true;
+                if(x>207){
+                    run.aliveCrossed=true;
+                    if(run.firstCrossTick<0)run.firstCrossTick=run.keys.size();
+                }
             }
             run.crossed|=x>207;
             run.finish|=s==GameScreen.GS_ENDLEVEL;
-            run.finishX=x;run.finishHp=hp;run.finishAmmo=p().mAmmo;run.finishScreen=s;
+            run.finishX=x;run.finishY=y;run.finishHp=hp;run.finishAmmo=p().mAmmo;run.finishScreen=s;
+            run.finishAction=p().getDiagnosticAction();
+            // The first shooter is the original object whose patrol origin is x=238.
+            boolean shooterAlive=false;
+            for(Object object:map.mObjectManager.mObjects){
+                if(object instanceof engine.CObjAIShooter &&
+                    ((Number)ReferenceObjectScenarios.get(object,"mStartX")).intValue()==238 &&
+                    ((engine.CObjAIShooter)object).GetHP()>0 &&
+                    !((engine.CObjAIShooter)object).GetTerminated())shooterAlive=true;
+            }
+            run.firstShooterDefeated|=!shooterAlive;
+            engine.CObjTouchElevator lift=map.mObjectManager.GetElevator(2);
+            if(lift!=null && ((Number)ReferenceObjectScenarios.get(lift,"mCurrentAction")).intValue()!=2)
+                run.firstLiftActivated=true;
         }
         void tick(int key)throws Exception{
-            check(run.keys.size()<LIMIT,"route tick budget");
+            check(run.keys.size()<budget,"route tick budget");
             int s=screen();
             LegacyAiClock.setForTest(1000000L+59L*run.keys.size());
             try{
@@ -94,9 +119,9 @@ final class DeterministicRouteScenarios {
             run.keys.add(key);sample();
             run.rows.add(run.keys.size()+","+key+","+screen()+","+x()+","+y()+","+p().GetHP()+","+p().mAmmo+
                 ","+p().getDiagnosticAction()+","+map.mObjectManager.GetCount()+","+map.mObjectManager.mBullets.size()+
-                ","+map.GetViewX()+","+map.GetViewY());
+                ","+map.GetViewX()+","+map.GetViewY()+","+run.firstShooterDefeated+","+run.firstLiftActivated);
         }
-        boolean canStep()throws Exception{return live()&&run.keys.size()<LIMIT;}
+        boolean canStep()throws Exception{return live()&&run.keys.size()<budget;}
         void input(int key,int count)throws Exception{
             for(int i=0;i<count&&canStep();i++)tick(screen()==GameScreen.GS_TEXT?FIRE:key);
         }
@@ -134,15 +159,34 @@ final class DeterministicRouteScenarios {
             }
             return run;
         }
-        void replay(Run expected)throws Exception{
-            reset();
-            for(int i=0;i<expected.keys.size();i++){
+        void replayPrefix(Run expected,int length)throws Exception{
+            reset();budget=EXTENDED_LIMIT;
+            check(length>=0&&length<=expected.keys.size(),"prefix length");
+            for(int i=0;i<length;i++){
                 tick(expected.keys.get(i));
                 check(run.rows.get(i).equals(expected.rows.get(i)),"route replay divergence at tick "+i+
                     " expected="+expected.rows.get(i)+" actual="+run.rows.get(i));
             }
-            check(run.maxX==expected.maxX&&run.aliveMaxX==expected.aliveMaxX&&run.finish==expected.finish,
+        }
+        void replay(Run expected)throws Exception{
+            replayPrefix(expected,expected.keys.size());
+            check(run.maxX==expected.maxX&&run.aliveMaxX==expected.aliveMaxX&&run.finish==expected.finish
+                &&run.firstShooterDefeated==expected.firstShooterDefeated&&run.firstLiftActivated==expected.firstLiftActivated,
                 "route replay summary");
+        }
+        void maneuver(int index)throws Exception{
+            switch(index){
+                case 0:input(FIRE,22);break;
+                case 1:input(0,8);input(FIRE,22);break;
+                case 2:input(512,8);input(FIRE,24);break;
+                case 3:input(UP,8);input(FIRE,22);break;
+                case 4:input(RIGHT,14);break;
+                case 5:input(ROLL,16);input(UP,8);break;
+                case 6:input(JUMP,18);input(RIGHT,8);break;
+                case 7:input(0,12);input(RIGHT,10);break;
+                case 8:input(LEFT,4);input(0,8);input(FIRE,20);break;
+                default:throw new AssertionError("unknown maneuver");
+            }
         }
     }
     static void run()throws Exception{
@@ -158,7 +202,10 @@ final class DeterministicRouteScenarios {
         GameScreen game=null;
         try(PrintWriter attempts=new PrintWriter(new File(dir,"deterministic-attempts.csv"),"UTF-8");
             PrintWriter trace=new PrintWriter(new File(dir,"deterministic-route.csv"),"UTF-8");
-            PrintWriter summary=new PrintWriter(new File(dir,"deterministic-summary.txt"),"UTF-8")){
+            PrintWriter summary=new PrintWriter(new File(dir,"deterministic-summary.txt"),"UTF-8");
+            PrintWriter branches=new PrintWriter(new File(dir,"continuation-attempts.csv"),"UTF-8");
+            PrintWriter extended=new PrintWriter(new File(dir,"continuation-route.csv"),"UTF-8");
+            PrintWriter result=new PrintWriter(new File(dir,"continuation-summary.txt"),"UTF-8")){
             RuntimeBridge.setActive(false);
             sound.setBoolean(feedback,false);
             Constructor<GameScreen> c=GameScreen.class.getDeclaredConstructor();c.setAccessible(true);
@@ -168,6 +215,7 @@ final class DeterministicRouteScenarios {
             Driver driver=new Driver(game);
             attempts.println("trial,target_x,approach,follow,launch_x,ticks,max_x,alive_max_x,min_y,end_x,hp,ammo,screen,crossed,alive_crossed,finish");
             Run best=null;int trials=0,bestId=-1;
+            List<Run> crossings=new ArrayList<>();
             for(int target:new int[]{136,144,152,160,168,176})
                 for(int approach=0;approach<3;approach++)
                     for(int follow=0;follow<2;follow++){
@@ -176,11 +224,13 @@ final class DeterministicRouteScenarios {
                         attempts.println(id+","+target+","+approach+","+follow+","+t.launchX+","+t.keys.size()+","+
                             t.maxX+","+t.aliveMaxX+","+t.minY+","+t.finishX+","+t.finishHp+","+t.finishAmmo+","+
                             t.finishScreen+","+t.crossed+","+t.aliveCrossed+","+t.finish);attempts.flush();
+                        if(t.aliveCrossed)crossings.add(t);
                         if(best==null||t.score()>best.score()){best=t;bestId=id;}
                     }
             check(trials==36&&best!=null&&best.aliveMaxX>80,"bounded original-map search made progress");
             driver.replay(best);
-            trace.println("tick,key_mask,screen,x,y,hp,ammo,action,objects,bullets,view_x,view_y");
+            String header="tick,key_mask,screen,x,y,hp,ammo,action,objects,bullets,view_x,view_y,first_shooter_defeated,first_lift_activated";
+            trace.println(header);
             for(String row:driver.run.rows)trace.println(row);
             summary.println("trials="+trials);
             summary.println("best_trial="+bestId);
@@ -197,6 +247,66 @@ final class DeterministicRouteScenarios {
             try(FileOutputStream file=new FileOutputStream(new File(dir,"deterministic-end.png"))){
                 check(driver.image.bitmap.compress(Bitmap.CompressFormat.PNG,100,file),"route PNG");
             }
+
+            // Preserve the proven baseline report; search independently from live crossing prefixes.
+            // Every branch is regenerated from the original spawn, never a mutable engine snapshot.
+            crossings.sort((l,r)->Integer.compare(r.score(),l.score()));
+            List<Run> beam=new ArrayList<>();
+            for(int i=0;i<Math.min(2,crossings.size());i++){
+                Run seed=crossings.get(i);
+                for(int offset:new int[]{0,8}){
+                    driver.replayPrefix(seed,Math.max(1,seed.firstCrossTick-offset));
+                    beam.add(driver.run);
+                }
+            }
+            Run extendedBest=best;
+            int branchCount=0;
+            branches.println("branch,round,parent_ticks,maneuver,ticks,x,y,hp,ammo,alive_max_x,shooter_defeated,lift_activated,finish,score");
+            for(int round=0;round<4&&!beam.isEmpty()&&!extendedBest.finish;round++){
+                List<Run> candidates=new ArrayList<>();
+                for(Run parent:beam){
+                    if(parent.finishHp<=0||parent.finish||parent.keys.size()>=EXTENDED_LIMIT)continue;
+                    for(int maneuver=0;maneuver<9;maneuver++){
+                        driver.replay(parent);
+                        driver.maneuver(maneuver);
+                        Run candidate=driver.run;
+                        branches.println((branchCount++)+","+round+","+parent.keys.size()+","+maneuver+","+candidate.keys.size()+","+
+                            candidate.finishX+","+candidate.finishY+","+candidate.finishHp+","+candidate.finishAmmo+","+
+                            candidate.aliveMaxX+","+candidate.firstShooterDefeated+","+candidate.firstLiftActivated+","+
+                            candidate.finish+","+candidate.continuationScore());branches.flush();
+                        if(candidate.continuationScore()>extendedBest.continuationScore())extendedBest=candidate;
+                        if(candidate.finishHp>0&&!candidate.finish&&candidate.keys.size()<EXTENDED_LIMIT)candidates.add(candidate);
+                    }
+                }
+                candidates.sort((l,r)->Integer.compare(r.continuationScore(),l.continuationScore()));
+                beam=new ArrayList<>();
+                java.util.Set<String> seen=new java.util.HashSet<>();
+                for(Run candidate:candidates){
+                    String signature=candidate.finishX+":"+candidate.finishY+":"+candidate.finishHp+":"+candidate.finishAmmo+":"+
+                        candidate.finishAction+":"+candidate.firstShooterDefeated+":"+candidate.firstLiftActivated;
+                    if(seen.add(signature))beam.add(candidate);
+                    if(beam.size()==3)break;
+                }
+            }
+            driver.replay(extendedBest);
+            extended.println(header);
+            for(String row:driver.run.rows)extended.println(row);
+            result.println("seed_crossings="+crossings.size());
+            result.println("branches="+branchCount);
+            result.println("ticks="+extendedBest.keys.size());
+            result.println("alive_max_x="+extendedBest.aliveMaxX);
+            result.println("end_x="+extendedBest.finishX);
+            result.println("end_y="+extendedBest.finishY);
+            result.println("end_hp="+extendedBest.finishHp);
+            result.println("end_ammo="+extendedBest.finishAmmo);
+            result.println("first_shooter_defeated="+extendedBest.firstShooterDefeated);
+            result.println("first_lift_activated="+extendedBest.firstLiftActivated);
+            result.println("finish="+extendedBest.finish);
+            result.println("exact_trace_replay=true");
+            try(FileOutputStream file=new FileOutputStream(new File(dir,"continuation-end.png"))){
+                check(driver.image.bitmap.compress(Bitmap.CompressFormat.PNG,100,file),"continuation PNG");
+            }
+            check(!branches.checkError()&&!extended.checkError()&&!result.checkError(),"continuation reports");
             check(game.getFrameCount()==0,"detached background worker must not advance");
             check(!attempts.checkError()&&!trace.checkError()&&!summary.checkError(),"deterministic reports");
         }finally{
