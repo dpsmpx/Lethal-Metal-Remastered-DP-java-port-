@@ -28,7 +28,22 @@ final class SpriteCacheScenarios {
         }
         check(SpriteRasterCache.hits()==expected&&SpriteRasterCache.misses()==expected,"cache hit/miss");
         check(SpriteRasterCache.bytes()<=4*1024*1024,"cache budget");
+        // Distinct owners stress the actual LRU limit, rather than only checking a tiny cache.
+        short[] solid={(short)0xff00};
+        byte[] square=new byte[64*64/2];
+        Image dst=Image.createImage(64,64);
+        for(int i=0;i<320;i++){
+            SpriteRasterCache.draw(dst.getGraphics(),new Object(),0,square,solid,0,64,64,0,0,0,1);
+            check(SpriteRasterCache.bytes()<=4*1024*1024,"LRU budget under churn");
+        }
+        check(SpriteRasterCache.bytes()>0,"populated stress cache");
+        long before=SpriteRasterCache.misses();
+        SpriteRasterCache.evict();
+        check(SpriteRasterCache.bytes()==0&&SpriteRasterCache.misses()==before,"eviction preserves counters");
+        SpriteRasterCache.draw(dst.getGraphics(),owner,0,packed,pal,0,3,2,0,0,0,1);
+        check(SpriteRasterCache.misses()==before+1,"rebuild after eviction");
+        check(dst.bitmap.getPixel(0,0)==0xffff0000,"reconstructed original pixel");
         SpriteRasterCache.clear();
-        System.out.println("PASS: sprite cache pixels, all 32 transforms/scales and bounded memory");
+        System.out.println("PASS: sprite cache pixels, 32 transforms/scales, LRU churn and eviction recovery");
     }
 }

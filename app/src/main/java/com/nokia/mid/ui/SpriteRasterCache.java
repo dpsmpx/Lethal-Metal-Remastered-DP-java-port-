@@ -32,7 +32,10 @@ public final class SpriteRasterCache {
     public static synchronized long hits(){return hits;}
     public static synchronized long misses(){return misses;}
     public static synchronized int bytes(){return CACHE.size();}
-    public static synchronized void clear(){CACHE.evictAll();hits=misses=0;}
+    /** Drop derived entries while retaining diagnostic counters. In-flight draws keep
+     * their own bitmap reference, so eviction never recycles a bitmap. */
+    public static synchronized void evict(){CACHE.evictAll();}
+    public static synchronized void clear(){evict();hits=misses=0;}
     private static synchronized Bitmap cell(Object owner,int index,byte[] packed,short[] palette,int offset,int w,int h,int effect,int scale){
         Key key=new Key(owner,index,effect,scale);
         Bitmap found=CACHE.get(key);

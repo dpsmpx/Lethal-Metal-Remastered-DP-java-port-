@@ -95,10 +95,22 @@ public final class MainActivity extends Activity {
     public void refresh(){if(view!=null)view.postInvalidateOnAnimation();}
     @Override protected void onResume(){super.onResume();RuntimeBridge.setActive(true);immersive();}
     @Override protected void onPause(){RuntimeBridge.setActive(false);resetInput();com.nokia.mid.sound.Sound.stopAll();super.onPause();}
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        // Derived sprite bitmaps can be regenerated from immutable original assets.
+        // Do not recycle live images or invalidate the legacy game/session.
+        if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            com.nokia.mid.ui.SpriteRasterCache.evict();
+    }
+    @Override public void onLowMemory(){
+        super.onLowMemory();
+        com.nokia.mid.ui.SpriteRasterCache.evict();
+    }
     @Override protected void onDestroy(){
         if(RuntimeBridge.activity==this){
             if(isFinishing()&&RuntimeBridge.screen instanceof ui.GameScreen){
                 ((ui.GameScreen)RuntimeBridge.screen).shutdown();RuntimeBridge.screen=null;
+                com.nokia.mid.ui.SpriteRasterCache.evict();
             }
             RuntimeBridge.activity=null;
         }
