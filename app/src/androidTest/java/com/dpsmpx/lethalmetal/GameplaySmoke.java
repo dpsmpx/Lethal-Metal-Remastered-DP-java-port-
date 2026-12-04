@@ -70,7 +70,7 @@ final class GameplaySmoke {
             check(actual.isNewLevel()&&actual.getX()==0&&actual.getSound()==0,"new-game roundtrip");
         }finally{s.saveGameOptions(old);}
     }
-    static void run(Instrumentation instrumentation){
+    static void run(Instrumentation instrumentation)throws Exception{
         checkpoint();
         Intent intent=new Intent(Intent.ACTION_MAIN).setClassName(instrumentation.getTargetContext(),"com.dpsmpx.lethalmetal.MainActivity");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -93,6 +93,7 @@ final class GameplaySmoke {
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
             // Exercise real map triggers while the game worker is quiescent.
             StoryScenarios.run(instrumentation,activity,game);
+            SessionReplay.run(instrumentation,activity,game);
             // Exercise original input and frame updates; no claim of exhaustive physics parity.
             tap(instrumentation,activity,game,54);tap(instrumentation,activity,game,49);tap(instrumentation,activity,game,53);tap(instrumentation,activity,game,48);
             check(game.isRunning(),"game stopped on input");

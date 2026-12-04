@@ -44,3 +44,6 @@ Replaced landscape side controls with a portrait-only layout: original 96x65 asp
 
 ## Story and session QA
 Added test-APK-only original-map trigger fixtures for story text, timed dismissal, original finish-to-level-1 loop and death/retry. Single-use trigger guards reject consumed objects and dead players. Screen changes clear legacy input state and reset the pause selection; bounded text parsing avoids array overflow. The portrait keypad releases when the finger leaves its bounds and explicitly supports split touch dispatch. This is not a continuous end-to-end playthrough. New CI must verify the combined changes. The original loop and 17 Hz simulation remain unchanged.
+
+## Input-only session replay
+The story integration tests in CI 47323111593 passed on Android. Added a bounded, real touch-only replay with held movement, jumps, fire, crouch, roll and use. Read-only frame telemetry records player coordinates, health and ammo; the test asserts actual movement and continued worker activity, and saves CSV plus portrait screenshots in the existing runtime QA artifact. The replay may end in death or a screen transition; it is deliberately not called a complete playthrough. No player position is assigned during this replay, and the original map is unchanged. Full navigation to the finish remains an open milestone.

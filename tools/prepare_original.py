@@ -56,7 +56,20 @@ for p in java.rglob("*.java"):
   private volatile int publishedScreen = -1;
   public int getPublishedScreen() { return publishedScreen; }
   public boolean hasLoadedPlayer() { return mLevel != null && mLevel.mPlayer != null; }""")
-        s = s.replace("      serviceRepaints();", "      serviceRepaints();\n      publishedScreen = mCurrentScreen;")
+        s = s.replace("  public int getPublishedScreen() { return publishedScreen; }", """  private volatile long publishedPosition = Long.MIN_VALUE;
+  private volatile int publishedStats = -1;
+  public long getPublishedPosition() { return publishedPosition; }
+  public int getPublishedStats() { return publishedStats; }
+  public int getPublishedScreen() { return publishedScreen; }""")
+        s = s.replace("      serviceRepaints();", """      serviceRepaints();
+      if (mLevel != null && mLevel.mPlayer != null) {
+        publishedPosition = ((long)mLevel.mPlayer.GetMidX() << 32) | (mLevel.mPlayer.GetMidY() & 0xffffffffL);
+        publishedStats = (mLevel.mPlayer.GetHP() << 16) | (mLevel.mPlayer.mAmmo & 0xffff);
+      } else {
+        publishedPosition = Long.MIN_VALUE;
+        publishedStats = -1;
+      }
+      publishedScreen = mCurrentScreen;""")
         # Screen changes must not inherit held keys (notably FIRE into an end screen).
         old = "    mCurrentScreen = _v;"
         assert old in s
