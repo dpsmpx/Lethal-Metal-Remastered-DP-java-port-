@@ -2,6 +2,7 @@
 """Materialize the pinned, unmodified game plus explicit Android adaptations."""
 import pathlib, shutil, subprocess, sys, re, hashlib, json
 from modernize_gameplay import modernize
+from generate_audio import generate_audio
 root = pathlib.Path(__file__).resolve().parents[1]
 src = root / ".upstream"
 revision = "e0483c7ef81c8a95fff1822264e0d335c79ab365"
@@ -34,6 +35,7 @@ for name in ("LICENSE-GPL3", "LICENSE-CC-BY-NC-SA.txt", "README.md"):
     shutil.copyfile(src / name, assets / ("UPSTREAM-" + name))
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.mid", assets / "theme1.mid")
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.wav", assets / "theme1.wav")
+generate_audio(assets)
 removed_gc = 0
 for p in java.rglob("*.java"):
     s = p.read_bytes().decode("latin-1")
@@ -245,7 +247,7 @@ for p in java.rglob("*.java"):
         s = s.replace("mSounds = new Vector(6);", "mSounds = new Vector(6);\n    mSoundState = OptionsStore.getInstance().loadGameOptions().getSound() != 0;")
         old = "    saveToOptions(_v);"
         assert old in s
-        s = s.replace(old, old + "\n    if (!_v) Sound.stopAll();\n    else playSound(0);")
+        s = s.replace(old, old + "\n    if (!_v) { com.dpsmpx.lethalmetal.GameAudio.stop(); Sound.stopAll(); }\n    else playSound(0);")
     if p.name == "OptionsStore.java":
         # Preserve the five original RMS record IDs, but commit them in one transaction.
         start = s.index("  public void saveGameOptions(")

@@ -15,6 +15,8 @@ import javax.microedition.lcdui.Canvas;
 public final class MainActivity extends Activity {
     private GameView view;
     private TouchKeypad keypad;
+    private GameLayout gameLayout;
+    private int keypadPercent=KeypadLayout.DEFAULT_PERCENT;
     private main.MainMIDlet midlet;
     private final ArrayList<PhoneKey> keys=new ArrayList<>();
     private PhoneKey activeKey;
@@ -33,7 +35,9 @@ public final class MainActivity extends Activity {
         super.onCreate(state);RuntimeBridge.context=getApplicationContext();RuntimeBridge.activity=this;
         immersive();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LinearLayout layout=new GameLayout();
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        keypadPercent=Math.max(40,Math.min(100,getPreferences(MODE_PRIVATE).getInt("keypad_percent",KeypadLayout.DEFAULT_PERCENT)));
+        GameLayout layout=gameLayout=new GameLayout();
         layout.setOrientation(LinearLayout.VERTICAL);layout.setBackgroundColor(PANEL);
         layout.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         layout.setPadding(dp(6),dp(6),dp(6),dp(8));
@@ -51,6 +55,14 @@ public final class MainActivity extends Activity {
         });
         view=new GameView();view.setTag("game-window");
         layout.addView(view,new LinearLayout.LayoutParams(-1,0,44));
+        FrameLayout panel=new FrameLayout(this);
+        panel.setTag("control-spacer");
+        panel.addView(new IndustrialPanel(),new FrameLayout.LayoutParams(-1,-1));
+        Button adjust=new Button(this);adjust.setText("KEYPAD SIZE");adjust.setTextSize(12);
+        adjust.setTag("keypad-size");adjust.setContentDescription("Adjust keypad size");
+        FrameLayout.LayoutParams adjustParams=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        panel.addView(adjust,adjustParams);adjust.setOnClickListener(v->showKeypadSize());
+        layout.addView(panel,new LinearLayout.LayoutParams(-1,0));
         keypad=new TouchKeypad();keypad.setTag("phone-keypad");
         keypad.setOrientation(LinearLayout.VERTICAL);
         layout.addView(keypad,new LinearLayout.LayoutParams(-1,0,56));
@@ -60,7 +72,7 @@ public final class MainActivity extends Activity {
         row3(keypad, "1","JUMP ◀",49, "2","UP / COVER",50, "3","JUMP ▶",51);
         row3(keypad, "4","◀ LEFT",52, "5","FIRE / OK",53, "6","RIGHT ▶",54);
         row3(keypad, "7","ROLL ◀",55, "8","DOWN / CROUCH",56, "9","ROLL ▶",57);
-        row3(keypad, "*","",42, "0","USE / LIFT",48, "#","",35);
+        row3(keypad, "*","",42, "0","USE / PICKUP",48, "#","",35);
         setContentView(layout);layout.requestApplyInsets();
         inputManager=(InputManager)getSystemService(INPUT_SERVICE);
         if(inputManager!=null)inputManager.registerInputDeviceListener(deviceListener,new android.os.Handler(getMainLooper()));
@@ -70,6 +82,41 @@ public final class MainActivity extends Activity {
         }
     }
     private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
+    void setKeypadPercent(int percent){
+        keypadPercent=Math.max(40,Math.min(100,percent));
+        getPreferences(MODE_PRIVATE).edit().putInt("keypad_percent",keypadPercent).apply();
+        resetInput();gameLayout.requestLayout();
+    }
+    private void showKeypadSize(){
+        LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20),dp(12),dp(20),dp(12));
+        TextView value=new TextView(this);value.setText("Keypad size: "+keypadPercent+"%");
+        SeekBar slider=new SeekBar(this);slider.setMax(60);slider.setProgress(keypadPercent-40);
+        content.addView(value);content.addView(slider);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int progress,boolean user){value.setText("Keypad size: "+(40+progress)+"%");}
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+        });
+        new android.app.AlertDialog.Builder(this).setTitle("Touch controls").setView(content)
+            .setPositiveButton("Apply",(d,w)->setKeypadPercent(40+slider.getProgress()))
+            .setNeutralButton("Default",(d,w)->setKeypadPercent(KeypadLayout.DEFAULT_PERCENT))
+            .setNegativeButton("Cancel",null).show();
+    }
+    private final class IndustrialPanel extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        IndustrialPanel(){super(MainActivity.this);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        @Override protected void onDraw(android.graphics.Canvas c){
+            float w=getWidth(),h=getHeight();c.drawColor(0xff171b21);
+            p.setColor(0xff222a33);p.setStrokeWidth(dp(1));
+            for(float x=-h;x<w;x+=dp(22))c.drawLine(x,0,x+h,h,p);
+            if(h>=dp(96)){
+                p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.MONOSPACE);
+                p.setColor(ACCENT);p.setTextSize(dp(14));c.drawText("LETHAL METAL",w/2,h/2-dp(10),p);
+                p.setColor(0xff8c9ca8);p.setTextSize(dp(10));c.drawText("CYBER NINJA  //  DP REMASTER",w/2,h/2+dp(8),p);
+            }
+        }
+    }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private LinearLayout row(LinearLayout parent,float weight){
         LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);r.setMotionEventSplittingEnabled(true);
@@ -110,7 +157,7 @@ public final class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(!focused)resetInput();else immersive();}
     public void refresh(){if(view!=null)view.postInvalidateOnAnimation();}
     @Override protected void onResume(){super.onResume();RuntimeBridge.setActive(true);immersive();}
-    @Override protected void onPause(){RuntimeBridge.setActive(false);resetInput();com.nokia.mid.sound.Sound.stopAll();super.onPause();}
+    @Override protected void onPause(){RuntimeBridge.setActive(false);resetInput();GameAudio.stop();com.nokia.mid.sound.Sound.stopAll();super.onPause();}
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
         // Derived sprite bitmaps can be regenerated from immutable original assets.
@@ -210,15 +257,19 @@ public final class MainActivity extends Activity {
     private final class GameLayout extends LinearLayout {
         GameLayout(){super(MainActivity.this);}
         @Override protected void onMeasure(int widthSpec,int heightSpec){
-            if(getChildCount()==2&&MeasureSpec.getMode(widthSpec)==MeasureSpec.EXACTLY
+            if(getChildCount()==3&&MeasureSpec.getMode(widthSpec)==MeasureSpec.EXACTLY
                 &&MeasureSpec.getMode(heightSpec)==MeasureSpec.EXACTLY){
                 int width=Math.max(0,MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight());
                 int height=Math.max(0,MeasureSpec.getSize(heightSpec)-getPaddingTop()-getPaddingBottom());
                 int gameHeight=KeypadLayout.gameHeight(width,height,dp(270));
                 LinearLayout.LayoutParams gameParams=(LinearLayout.LayoutParams)getChildAt(0).getLayoutParams();
-                LinearLayout.LayoutParams padParams=(LinearLayout.LayoutParams)getChildAt(1).getLayoutParams();
+                LinearLayout.LayoutParams spacerParams=(LinearLayout.LayoutParams)getChildAt(1).getLayoutParams();
+                LinearLayout.LayoutParams padParams=(LinearLayout.LayoutParams)getChildAt(2).getLayoutParams();
+                int remaining=height-gameHeight;
+                int padHeight=KeypadLayout.keypadHeight(remaining,dp(180),dp(48),keypadPercent);
                 gameParams.height=gameHeight;gameParams.weight=0;
-                padParams.height=height-gameHeight;padParams.weight=0;
+                spacerParams.height=remaining-padHeight;spacerParams.weight=0;
+                padParams.height=padHeight;padParams.weight=0;
             }
             super.onMeasure(widthSpec,heightSpec);
         }

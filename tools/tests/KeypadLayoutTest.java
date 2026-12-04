@@ -11,6 +11,9 @@ public final class KeypadLayoutTest {
             check(g>=0&&g<=h&&g<=((long)w*65+95)/96);
             check(h-g>=Math.min(270,h*60/100));
         }
-        System.out.println("PASS: adaptive game/keypad geometry across portrait and compact bounds");
+        check(KeypadLayout.keypadHeight(500,180,44,40)==182);
+        check(KeypadLayout.keypadHeight(500,180,44,100)==456);
+        check(KeypadLayout.keypadHeight(100,180,44,40)==80);
+        System.out.println("PASS: independent keypad height, adaptive game geometry and compact bounds");
     }
 }

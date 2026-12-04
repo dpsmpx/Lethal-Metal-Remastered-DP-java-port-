@@ -35,6 +35,9 @@ public final class Sound {
         }catch(IOException e){throw new IllegalStateException("Cannot verify original ringtone",e);}
         asset="theme1.wav";
     }
+    private Sound(String asset){this.asset=asset;}
+    /** New port-only soundtrack, distinct from the original author ringtone. */
+    public static Sound gameMusic(){return new Sound("dp_music.wav");}
     public void setGain(int value){
         synchronized(Sound.class){
             gain=Math.max(0,Math.min(255,value))/255f;

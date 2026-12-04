@@ -46,7 +46,8 @@ final class GameplaySmoke {
             int[] g=new int[2],p=new int[2];game.getLocationOnScreen(g);pad.getLocationOnScreen(p);
             check(g[1]+game.getHeight()<=p[1],"keypad must be below game");
             int reserve=Math.round(270*activity.getResources().getDisplayMetrics().density);
-            int expected=KeypadLayout.gameHeight(game.getWidth(),game.getHeight()+pad.getHeight(),reserve);
+            android.view.View spacer=decor.findViewWithTag("control-spacer");
+            int expected=KeypadLayout.gameHeight(game.getWidth(),game.getHeight()+pad.getHeight()+spacer.getHeight(),reserve);
             check(game.getHeight()==expected,"adaptive game/keypad split");
             check(game.getHeight()<=(game.getWidth()*65+95)/96,"no unnecessary vertical letterbox");
             for(int code:new int[]{49,50,51,52,53,54,55,56,57,42,48,35,-6,-7}){
@@ -111,6 +112,27 @@ final class GameplaySmoke {
             System.out.println("QA startup_ms="+bootMs);
             waitFrames(game,8);
             verifyLayout(instrumentation,activity);
+            final int[] dimensions=new int[2];
+            instrumentation.runOnMainSync(()->{
+                android.view.View decor=activity.getWindow().getDecorView();
+                dimensions[0]=decor.findViewWithTag("game-window").getHeight();
+                ((MainActivity)activity).setKeypadPercent(100);
+            });
+            waitFrames(game,5);
+            instrumentation.runOnMainSync(()->{
+                android.view.View decor=activity.getWindow().getDecorView();
+                check(decor.findViewWithTag("game-window").getHeight()==dimensions[0],"large keypad viewport unchanged");
+                dimensions[1]=decor.findViewWithTag("phone-keypad").getHeight();
+                ((MainActivity)activity).setKeypadPercent(40);
+            });
+            waitFrames(game,5);
+            instrumentation.runOnMainSync(()->{
+                android.view.View decor=activity.getWindow().getDecorView();
+                check(decor.findViewWithTag("game-window").getHeight()==dimensions[0],"small keypad viewport unchanged");
+                check(decor.findViewWithTag("phone-keypad").getHeight()<=dimensions[1],"keypad never grows when reduced");
+                ((MainActivity)activity).setKeypadPercent(KeypadLayout.DEFAULT_PERCENT);
+            });
+            waitFrames(game,5);
             verifyHardwareMap();
             verifyHint(instrumentation,activity,50,"MENU UP");
             verifyHint(instrumentation,activity,56,"MENU DOWN");

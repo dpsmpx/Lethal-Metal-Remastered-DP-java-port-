@@ -34,6 +34,20 @@ final class AudioScenarios {
             extractor.selectTrack(0);
             check(extractor.readSampleData(java.nio.ByteBuffer.allocate(65536),0)>0,"read PCM samples");
         }finally{extractor.release();}
+        for(String name:new String[]{"music","fire","pickup","hit","lift"}){
+            MediaExtractor generated=new MediaExtractor();
+            try(AssetFileDescriptor fd=RuntimeBridge.context.getAssets().openFd("dp_"+name+".wav")){
+                generated.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+                check(generated.getTrackCount()==1,"generated audio "+name);
+                MediaFormat f=generated.getTrackFormat(0);
+                check("audio/raw".equals(f.getString(MediaFormat.KEY_MIME)),"generated PCM "+name);
+                check(f.getInteger(MediaFormat.KEY_SAMPLE_RATE)==16000,"generated sample rate "+name);
+                long duration=f.getLong(MediaFormat.KEY_DURATION);
+                check(name.equals("music")?duration>=15900000&&duration<=16100000:duration>100000&&duration<400000,"generated duration "+name);
+                generated.selectTrack(0);
+                check(generated.readSampleData(java.nio.ByteBuffer.allocate(65536),0)>0,"generated samples "+name);
+            }finally{generated.release();}
+        }
         OptionsStore store=OptionsStore.getInstance();Options saved=store.loadGameOptions();
         CFeedback feedback=CFeedback.getInstance();
         try{

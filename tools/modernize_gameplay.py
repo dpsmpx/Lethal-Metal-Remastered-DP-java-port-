@@ -24,6 +24,7 @@ def modernize(name, s):
       SetHP(Math.min(3, mHP + item.GetPower()));
     } else return false;
     item.mTerminated = true;
+    com.dpsmpx.lethalmetal.GameAudio.effect("pickup");
     return true;
   }
 
@@ -32,28 +33,11 @@ def modernize(name, s):
     java.util.Vector objects = mLevel.mObjectManager.mObjects;
     for (int i=0; i<objects.size(); i++) {
       CObjBase o = (CObjBase)objects.elementAt(i);
-      if (o instanceof CObjTouchElevator && !o.GetTerminated()
-          && ((CObjTouchElevator)o).OverPlatform(mBB)) return o;
-    }
-    for (int i=0; i<objects.size(); i++) {
-      CObjBase o = (CObjBase)objects.elementAt(i);
       if (o instanceof CObjPowerUp && !o.GetTerminated() && near(o.mBB, 8)) {
         int type = ((CObjPowerUp)o).GetType();
         if ((type == CObjPowerUp.POWER_AMMO && mAmmo < 5)
             || (type == CObjPowerUp.POWER_HEALTH && mHP < 3)) return o;
       }
-    }
-    for (int i=0; i<objects.size(); i++) {
-      CObjBase o = (CObjBase)objects.elementAt(i);
-      if (o instanceof CObjButton && !o.GetTerminated() && near(o.mBB, 6)) {
-        CObjTouchElevator lift = mLevel.mObjectManager.GetElevator(((CObjButton)o).getLinkedElevatorId());
-        if (lift != null && lift.Does(CObjElevator.A_WAIT_IN1)) return o;
-      }
-    }
-    for (int i=0; i<objects.size(); i++) {
-      CObjBase o = (CObjBase)objects.elementAt(i);
-      if (o instanceof CObjTouchElevator && !o.GetTerminated()
-          && ((CObjTouchElevator)o).canRecallFrom(this)) return o;
     }
     return null;
   }
@@ -61,14 +45,6 @@ def modernize(name, s):
   public final com.dpsmpx.lethalmetal.UseHint getUseHint() {
     if (mHP <= 0) return com.dpsmpx.lethalmetal.UseHint.NONE;
     CObjBase target = useTarget();
-    if (target instanceof CObjTouchElevator) {
-      CObjTouchElevator lift = (CObjTouchElevator)target;
-      if (!lift.OverPlatform(mBB)) return com.dpsmpx.lethalmetal.UseHint.CALL;
-      if (lift.Does(CObjElevator.A_WAIT_IN1) || lift.Does(CObjElevator.A_WAIT_IN2))
-        return com.dpsmpx.lethalmetal.UseHint.RIDE;
-      return com.dpsmpx.lethalmetal.UseHint.MOVING;
-    }
-    if (target instanceof CObjButton) return com.dpsmpx.lethalmetal.UseHint.CALL;
     if (target instanceof CObjPowerUp)
       return ((CObjPowerUp)target).GetType() == CObjPowerUp.POWER_HEALTH
           ? com.dpsmpx.lethalmetal.UseHint.HEALTH : com.dpsmpx.lethalmetal.UseHint.AMMO;
@@ -86,11 +62,7 @@ def modernize(name, s):
 
   private void useNearby() {
     CObjBase target = useTarget();
-    if (target instanceof CObjTouchElevator) {
-      CObjTouchElevator lift = (CObjTouchElevator)target;
-      if (!lift.rideFrom(this)) lift.recallFrom(this);
-    } else if (target instanceof CObjButton) ((CObjButton)target).Activate();
-    else if (target instanceof CObjPowerUp) collect((CObjPowerUp)target);
+    if (target instanceof CObjPowerUp) collect((CObjPowerUp)target);
   }""")
         s = patch(s, """    // 0
     if ((_key & 1024) != 0)
@@ -213,6 +185,12 @@ def modernize(name, s):
   }
 
   public void ComputeAction(int _key)""")
+        s = patch(s, "    mTimeReload = 0;\n  }", """    mTimeReload = 0;
+    com.dpsmpx.lethalmetal.GameAudio.effect("fire");
+  }""")
+        s = patch(s, "  private final void SetRecoveryAction(int _flag, int _hitBy)\n  {", """  private final void SetRecoveryAction(int _flag, int _hitBy)
+  {
+    com.dpsmpx.lethalmetal.GameAudio.effect("hit");""")
         # All four original draw completion branches use the same charge rule.
         assert s.count("if (mDirectFire && !Reloading())") == 4
         s = s.replace("if (mDirectFire && !Reloading())", "if (completeDraw())")
@@ -231,53 +209,15 @@ def modernize(name, s):
         s = patch(s, "  public final void Activate()", """  public final int getLinkedElevatorId() { return mElevatorId; }
 
   public final void Activate()""")
-    if name == "CObjElevator.java":
-        s = patch(s, "  public final boolean OverPlatform(CBox _bb)", """  // Only touch elevators expose these explicit endpoint controls.
-  final boolean rideFrom(CObjPlayer player) {
-    if (!OverPlatform(player.mBB)) return false;
-    if (Does(A_WAIT_IN1)) SetA(A_MOVE_TO2);
-    else if (Does(A_WAIT_IN2)) SetA(A_MOVE_TO1);
-    // An in-flight ride is already in progress: never reverse in mid-air.
-    return true;
-  }
-
-  private boolean nearEndpoint(CObjPlayer p, CPoint destination) {
-    int width = mBB.mRight - mBB.mLeft;
-    return Math.abs(p.mBB.mBottom - destination.y) <= 8
-        && p.mBB.mRight >= destination.x - 6
-        && p.mBB.mLeft <= destination.x + width + 6;
-  }
-
-  final boolean canRecallFrom(CObjPlayer player) {
-    return (Does(A_WAIT_IN1) && nearEndpoint(player, mDestination2))
-        || (Does(A_WAIT_IN2) && nearEndpoint(player, mDestination1));
-  }
-
-  final boolean recallFrom(CObjPlayer player) {
-    if (Does(A_WAIT_IN1) && nearEndpoint(player, mDestination2)) {
-      SetA(A_MOVE_TO2); return true;
-    }
-    if (Does(A_WAIT_IN2) && nearEndpoint(player, mDestination1)) {
-      SetA(A_MOVE_TO1); return true;
-    }
-    return false;
-  }
-
-  public final boolean OverPlatform(CBox _bb)""")
     if name == "CObjTouchElevator.java":
-        s = patch(s, "0, 50000, (byte)1", "0, Integer.MAX_VALUE, (byte)1")
+        # Restore original terminal call / automatic return; retain faster travel.
         s = patch(s, "    SetA(A_WAIT_IN1);", """    mActions.SetUpdateMax(A_MOVE_TO1, 1);
     mActions.SetUpdateMax(A_MOVE_TO2, 1);
     SetA(A_WAIT_IN1);""")
-        start = s.index("  public final void ManageObjCollision")
-        s = s[:start] + """  public final void ManageObjCollision(CObjBase _obj)
-  {
-    // Landing on the lift must not unexpectedly carry the player away.
-    // The rider chooses departure with USE, at either endpoint.
-    super.ManageObjCollision(_obj);
-  }
-}
-"""
+        s = patch(s, "    SetA(A_MOVE_TO2);", """    SetA(A_MOVE_TO2);
+    com.dpsmpx.lethalmetal.GameAudio.effect("lift");""")
+        s = patch(s, "          SetA(A_MOVE_TO1);", """          SetA(A_MOVE_TO1);
+          com.dpsmpx.lethalmetal.GameAudio.effect("lift");""")
     if name == "GameScreen.java":
         s = patch(s, 'worker = new Thread(this, "LethalMetal-17Hz")', 'worker = new Thread(this, "LethalMetal-30Hz")')
         s = patch(s, "  private Thread worker;", """  private Thread worker;
@@ -302,9 +242,9 @@ def modernize(name, s):
   public com.dpsmpx.lethalmetal.UseHint getPublishedUseHint() { return publishedUseHint; }""")
         s = patch(s, "      publishedScreen = mCurrentScreen;", """      publishedUseHint = mCurrentScreen == GS_GAME && mLevel != null && mLevel.mPlayer != null
           ? mLevel.mPlayer.getUseHint() : com.dpsmpx.lethalmetal.UseHint.NONE;
-      publishedScreen = mCurrentScreen;""")
-        # Replace the one original lift hint in the displayed text, not the map asset.
-        s = patch(s, '    String[] lines = normalized.split(', '    if ("Press 5\\nto call the elevator".equals(normalized)) normalized = "0 CALLS LIFT\\n0 RIDES LIFT";\n    String[] lines = normalized.split(')
+      publishedScreen = mCurrentScreen;
+      com.dpsmpx.lethalmetal.GameAudio.sync(engine.CFeedback.getInstance().getSoundState(),
+          mCurrentScreen == GS_GAME || mCurrentScreen == GS_TEXT);""")
         # Keep reading time and brand visibility approximately constant at the faster tick rate.
         s = s.replace("if (mFrames >= 50)", "if (mFrames >= 88)")
         s = s.replace("if (mFrames >= 12)", "if (mFrames >= 21)")
