@@ -19,6 +19,9 @@ collect() {
 on_exit() {
   collect
   python3 tools/map_diagnostics.py --output qa-runtime --trace qa-runtime/route.csv || true
+  if [[ -s qa-runtime/continuation-route.csv && -s qa-runtime/keypad-route.csv ]]; then
+    python3 tools/route_compare.py --expected qa-runtime/continuation-route.csv --actual qa-runtime/keypad-route.csv --output qa-runtime/keypad-comparison.json || true
+  fi
 }
 trap on_exit EXIT
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -46,6 +49,7 @@ cat qa-runtime/continuation-summary.txt
 test -s qa-runtime/keypad-route.csv
 test -s qa-runtime/keypad-summary.txt
 cat qa-runtime/keypad-summary.txt
+python3 tools/route_compare.py --expected qa-runtime/continuation-route.csv --actual qa-runtime/keypad-route.csv --output qa-runtime/keypad-comparison.json
 test -s qa-runtime/route.csv
 test -s qa-runtime/route-summary.txt
 cat qa-runtime/route-summary.txt
