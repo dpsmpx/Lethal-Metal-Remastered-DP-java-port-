@@ -62,6 +62,7 @@ final class ReferenceParityScenarios {
             }
             check(!out.checkError(),"reference parity report write");
             System.out.println("PASS: original collision grid and "+tick+" differential player ticks");
+            ReferenceObjectScenarios.run(dir);
         }finally{
             store.saveGameOptions(saved);
             javax.microedition.rms.RecordStore.deleteRecordStore(reference.settings.OptionsStore.class.getName()+"game");
