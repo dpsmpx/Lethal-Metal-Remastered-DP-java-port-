@@ -101,6 +101,7 @@ final class GameplaySmoke {
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
             check(game.hasLoadedPlayer(),"map did not initialize player");
+            FrameTimingScenarios.run(game);
             MemoryPressureScenarios.run(instrumentation,activity,game);
             tap(instrumentation,activity,game,-7);screen(game,GameScreen.GS_PAUSE_MENU);
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);

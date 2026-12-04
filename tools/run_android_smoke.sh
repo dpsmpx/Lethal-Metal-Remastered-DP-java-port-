@@ -3,7 +3,7 @@ set -euo pipefail
 mkdir -p qa-runtime
 collect() {
   adb logcat -d -t 3000 > qa-runtime/logcat.txt || true
-  for file in reference-parity.csv reference-objects.csv reference-ai.csv reference-frames.csv reference-menus.csv modern-gameplay.txt memory-pressure.csv audio-focus.txt process-restart.txt parity-port-0.png parity-reference-0.png parity-port-45.png parity-reference-45.png parity-port-90.png parity-reference-90.png timing.csv; do
+  for file in reference-parity.csv reference-objects.csv reference-ai.csv reference-frames.csv reference-menus.csv modern-gameplay.txt memory-pressure.csv audio-focus.txt process-restart.txt parity-port-0.png parity-reference-0.png parity-port-45.png parity-reference-45.png parity-port-90.png parity-reference-90.png timing.csv frame-timing.csv; do
     if ! adb exec-out run-as com.dpsmpx.lethalmetal cat "files/qa-session/$file" > "qa-runtime/$file"; then
       rm -f "qa-runtime/$file"
     fi
@@ -56,5 +56,7 @@ cat qa-runtime/modern-gameplay.txt
 grep -qx 'result=pass' qa-runtime/modern-gameplay.txt
 test -s qa-runtime/timing.csv
 cat qa-runtime/timing.csv
+test -s qa-runtime/frame-timing.csv
+cat qa-runtime/frame-timing.csv
 python3 tools/map_diagnostics.py --output qa-runtime
 trap - EXIT
