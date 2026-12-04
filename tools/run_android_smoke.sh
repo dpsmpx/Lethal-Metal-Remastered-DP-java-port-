@@ -9,7 +9,11 @@ collect() {
     fi
   done
 }
-trap collect EXIT
+on_exit() {
+  collect
+  python3 tools/map_diagnostics.py --output qa-runtime --trace qa-runtime/route.csv || true
+}
+trap on_exit EXIT
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
@@ -17,5 +21,9 @@ timeout 300 adb shell am instrument -w -r com.dpsmpx.lethalmetal.test/com.dpsmpx
 grep -q 'INSTRUMENTATION_CODE: -1' qa-runtime/instrumentation.txt
 grep -q 'PASS: software Canvas' qa-runtime/instrumentation.txt
 
-# Include static map diagnostics and actual trace, without changing any game assets.
+# Collect first, then render the trace. Keep the EXIT handler for failed instrumentation.
+collect
+test -s qa-runtime/route.csv
+test -s qa-runtime/route-summary.txt
 python3 tools/map_diagnostics.py --output qa-runtime --trace qa-runtime/route.csv
+trap - EXIT

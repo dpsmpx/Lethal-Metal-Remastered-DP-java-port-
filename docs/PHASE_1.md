@@ -65,3 +65,5 @@ CI 47326690990 passed resource cache and archive validation. The upstream `sound
 
 ## Original map navigation QA
 CI 47328027489 passed original audio resource tests. Added a read-only column-major map decoder and SVG/JSON diagnostic export, with original collision flags, 27 objects and terminal/lift pairs 2–5. The route probe starts a fresh game using the actual pause/main menu, holds physical touch keys, records waypoint progress and position, and overlays the measured trace on the map in the runtime QA artifact. It is bounded to 48 actions. It asserts genuine forward movement and worker health, not finish success; the report explicitly records whether the original finish screen was reached. The exploratory later waypoints are not a proven walkthrough. No coordinates or original assets are modified. Full playthrough remains open until the report confirms finish=true.
+
+The route artifact collection must precede SVG rendering; the follow-up fixes this ordering and requires nonempty route CSV and summary after a successful instrumentation run. Failure paths still collect logs and attempt to render available diagnostics.
