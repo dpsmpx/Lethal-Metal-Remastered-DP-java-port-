@@ -43,6 +43,7 @@ public final class GraphicsInstrumentation extends Instrumentation {
             boolean nonempty=false;for(int p:pixels)if((p>>>24)!=0){nonempty=true;break;}
             if(!nonempty)throw new AssertionError("original assets did not draw");
             SpriteCacheScenarios.run();
+            InputDispatchScenarios.run();
             verifyResourceCache();
             AudioScenarios.run();
             engine.EngineScenarios.run();

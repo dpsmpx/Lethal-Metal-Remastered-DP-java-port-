@@ -19,8 +19,9 @@ public abstract class Canvas extends Displayable {
     public final void enqueueKey(int key,boolean down){keys.offer(key,down);}
     public final void resetInput(){keys.reset();}
     protected void clearInputState(){}
-    protected final void dispatchKeys(){
-        for(InputBuffer.Event event:keys.pollTick()){
+    protected final void discardPendingInput(){keys.discard();}
+    protected final void dispatchKeys(boolean latestMovement){
+        for(InputBuffer.Event event:keys.pollTick(latestMovement)){
             if(event.reset)clearInputState();
             else if(event.down)keyPressed(event.key);
             else keyReleased(event.key);

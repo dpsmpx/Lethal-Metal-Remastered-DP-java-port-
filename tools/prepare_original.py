@@ -102,7 +102,7 @@ for p in java.rglob("*.java"):
         s = s.replace("mScreenHeight = getHeight();", "mScreenHeight = getHeight();\n      jbInit();")
         s = s.replace("private boolean mRunning;", "private volatile boolean mRunning;")
         s = s.replace("      Thread.yield();", "      com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);")
-        s = s.replace("      mOldTime = System.currentTimeMillis();", "      if (!com.dpsmpx.lethalmetal.RuntimeBridge.awaitActive(this::isRunning)) break;\n      long tickStart = System.nanoTime();\n      dispatchKeys();")
+        s = s.replace("      mOldTime = System.currentTimeMillis();", "      if (!com.dpsmpx.lethalmetal.RuntimeBridge.awaitActive(this::isRunning)) break;\n      long tickStart = System.nanoTime();\n      dispatchKeys(mCurrentScreen == GS_GAME);")
         old_wait = "while ((System.currentTimeMillis() - mOldTime) < 1000 / 17)\n      {\n        com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);\n      }"
         assert old_wait in s
         s = s.replace(old_wait, "com.dpsmpx.lethalmetal.TickPacer.finishTick(tickStart);")
@@ -169,7 +169,7 @@ for p in java.rglob("*.java"):
         # Screen changes must not inherit held keys (notably FIRE into an end screen).
         old = "    mCurrentScreen = _v;"
         assert old in s
-        s = s.replace(old, old + "\n    clearInputState();")
+        s = s.replace(old, old + "\n    discardPendingInput();\n    clearInputState();")
         # Reset pause selection on every entry, matching the options menu.
         old = "      case GS_PAUSE_MENU:\n        break;\n\n      case GS_OPTIONS_MENU:"
         assert old in s
