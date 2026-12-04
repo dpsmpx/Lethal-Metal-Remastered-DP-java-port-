@@ -40,6 +40,10 @@ for p in java.rglob("*.java"):
     # Explicit garbage collection was a memory workaround on Nokia 3510i.
     s, count = re.subn(r"(?m)^[ \t]*System\.gc\(\);[ \t]*\r?\n", "", s)
     removed_gc += count
+    if p.name == "CObjAIShooter.java":
+        # Preserve the original time-modulo behavior; permit paired tests on one thread.
+        assert s.count("System.currentTimeMillis()") == 7
+        s = s.replace("System.currentTimeMillis()", "com.dpsmpx.lethalmetal.LegacyAiClock.now()")
     if p.name == "CDataFile.java":
         # Preserve the legacy API, but use validated immutable archive indexes.
         start = s.index("public class CDataFile")
@@ -304,6 +308,9 @@ for original in (src / "src/java/Nokia3510i_ref").rglob("*.java"):
     source = re.sub(r"(?m)^(package\s+)(engine|settings|ui|main)(;)", r"\1reference.\2\3", source)
     source = re.sub(r"(?<![\w.])(engine|settings|ui|main)\.", r"reference.\1.", source)
     source = source.replace("getClass().getResourceAsStream(", "com.dpsmpx.lethalmetal.RuntimeBridge.open(")
+    if original.name == "CObjAIShooter.java":
+        assert source.count("System.currentTimeMillis()") == 7
+        source = source.replace("System.currentTimeMillis()", "com.dpsmpx.lethalmetal.LegacyAiClock.now()")
     target = reference / "reference" / original.relative_to(src / "src/java/Nokia3510i_ref")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(source, encoding="utf-8")

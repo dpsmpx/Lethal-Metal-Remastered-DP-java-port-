@@ -3,11 +3,18 @@ set -euo pipefail
 mkdir -p qa-runtime
 collect() {
   adb logcat -d -t 3000 > qa-runtime/logcat.txt || true
-  for file in reference-parity.csv reference-objects.csv timing.csv replay.csv start.png movement.png end.png route.csv route-attempts.csv route-summary.txt route-start.png route-end.png route-step-12.png route-step-24.png route-step-36.png route-step-48.png route-jump-0.png route-jump-1.png route-jump-2.png route-jump-3.png; do
+  for file in reference-parity.csv reference-objects.csv reference-ai.csv reference-frames.csv parity-port-0.png parity-reference-0.png parity-port-45.png parity-reference-45.png parity-port-90.png parity-reference-90.png timing.csv replay.csv start.png movement.png end.png route.csv route-attempts.csv route-summary.txt route-start.png route-end.png route-step-12.png route-step-24.png route-step-36.png route-step-48.png route-jump-0.png route-jump-1.png route-jump-2.png route-jump-3.png; do
     if ! adb exec-out run-as com.dpsmpx.lethalmetal cat "files/qa-session/$file" > "qa-runtime/$file"; then
       rm -f "qa-runtime/$file"
     fi
   done
+  # Include paired images at any failed frame, not only selected samples.
+  while IFS= read -r file; do
+    case "$file" in
+      parity-port-*.png|parity-reference-*.png)
+        adb exec-out run-as com.dpsmpx.lethalmetal cat "files/qa-session/$file" > "qa-runtime/$file" || rm -f "qa-runtime/$file";;
+    esac
+  done < <(adb shell run-as com.dpsmpx.lethalmetal ls files/qa-session 2>/dev/null | tr -d '\r' || true)
 }
 on_exit() {
   collect
@@ -25,6 +32,8 @@ grep -q 'PASS: software Canvas' qa-runtime/instrumentation.txt
 collect
 test -s qa-runtime/reference-parity.csv
 test -s qa-runtime/reference-objects.csv
+test -s qa-runtime/reference-ai.csv
+test -s qa-runtime/reference-frames.csv
 test -s qa-runtime/route.csv
 test -s qa-runtime/route-summary.txt
 cat qa-runtime/route-summary.txt

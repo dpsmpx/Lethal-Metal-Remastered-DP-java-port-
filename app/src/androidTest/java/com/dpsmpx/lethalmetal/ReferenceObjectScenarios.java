@@ -12,23 +12,23 @@ import java.util.List;
  */
 final class ReferenceObjectScenarios {
     private static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
-    private static Field field(Object owner,String name)throws Exception{
+    static Field field(Object owner,String name)throws Exception{
         for(Class<?> type=owner.getClass();type!=null;type=type.getSuperclass()){
             try{Field f=type.getDeclaredField(name);f.setAccessible(true);return f;}
             catch(NoSuchFieldException ignored){}
         }
         throw new NoSuchFieldException(name);
     }
-    private static Object get(Object owner,String name)throws Exception{return field(owner,name).get(owner);}
-    private static String state(Object o)throws Exception{
+    static Object get(Object owner,String name)throws Exception{return field(owner,name).get(owner);}
+    static String state(Object o)throws Exception{
         Object box=get(o,"mBB");
         return o.getClass().getSimpleName()+":"+get(o,"mRealX")+":"+get(o,"mRealY")+":"+get(o,"mHP")+":"+get(o,"mCurrentAction")+":"+get(o,"mAnimFrame")+":"+get(o,"mTerminated")+":"+get(box,"mLeft")+":"+get(box,"mTop")+":"+get(box,"mRight")+":"+get(box,"mBottom");
     }
-    private static void equal(PrintWriter out,String label,String p,String r){
+    static void equal(PrintWriter out,String label,String p,String r){
         out.println(label+","+p+","+r);out.flush();
         check(p.equals(r),label+" port="+p+" reference="+r);
     }
-    private static String roster(java.util.Vector objects)throws Exception{
+    static String roster(java.util.Vector objects)throws Exception{
         List<String> rows=new ArrayList<>();
         for(Object o:objects)rows.add(state(o));
         Collections.sort(rows);return String.join("|",rows);
