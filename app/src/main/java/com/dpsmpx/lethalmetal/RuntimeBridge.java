@@ -10,8 +10,8 @@ public final class RuntimeBridge {
     public static volatile Canvas screen;
     private static volatile boolean active;
     public static void setActive(boolean value) { active = value; }
-    public static void awaitActive() { while (!active && activity != null) sleep(20); }
-    public static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+    public static boolean isActive() { return active; }
+    public static void sleep(long ms) { if (ms <= 0) return; try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
     public static InputStream open(String path) {
         try { return context.getAssets().open(path.startsWith("/") ? path.substring(1) : path); }
         catch (IOException e) { throw new IllegalStateException("Missing original asset " + path, e); }

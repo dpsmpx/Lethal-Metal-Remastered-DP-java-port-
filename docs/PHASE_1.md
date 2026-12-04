@@ -2,7 +2,7 @@
 
 - [x] Pin upstream revision and identify original author notices and resource bundle.
 - [x] Implement first native Android compatibility layer and reproducible import.
-- [ ] Verify first Android compilation and fix missing compatibility methods.
+- [x] Verify first Android compilation and fix missing compatibility methods (CI 47313250970: success, signed APK artifact present).
 - [ ] Compare boot, credits, main menu, help, options and exit against reference emulator.
 - [ ] Compare all original map interactions, player actions, enemies, health, ammo, traps, lifts, triggers, save/load and ending.
 - [ ] Verify ARGB4444 transparency, transforms, sprite pixels and HUD with golden screenshots.
@@ -19,7 +19,10 @@ git -C .upstream checkout e0483c7ef81c8a95fff1822264e0d335c79ab365
 gradle :app:assembleDebug :app:lintDebug
 ```
 
-Current limitations: the first bridge is unverified; sound uses upstream MIDI as a provisional adaptation; original single-key behavior remains; no device smoke test has run. The original source is materialized during build from the pinned upstream, not copied into the initial repository. Before APK distribution, publish a complete corresponding-source bundle including upstream sources, patches, scripts and licenses.
+Current limitations: the bridge compiles but gameplay parity remains unverified; sound uses upstream MIDI as a provisional adaptation; original single-key behavior remains; no device smoke test has run. The original source is materialized during build from the pinned upstream, not copied into the initial repository. Before APK distribution, publish a complete corresponding-source bundle including upstream sources, patches, scripts and licenses.
 
 ## CI signing
-Trusted main-branch builds and manual runs on main build and verify a release APK using KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. Secrets are scoped to signing only; pull requests run unsigned-by-user debug checks. The workflow uploads signed APK, SHA-256 and corresponding source as artifacts, not a public GitHub Release. Signature and compilation remain subject to CI verification.
+Trusted main-branch builds and manual runs on main build and verify a release APK using KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. Secrets are scoped to signing only; pull requests run unsigned-by-user debug checks. The workflow uploads signed APK, SHA-256 and corresponding source as artifacts, not a public GitHub Release. CI 47313250970 confirmed compilation, lint, signing and artifact generation.
+
+## Lifecycle and resource QA
+Added host tests for quick taps, repeated key events and input reset, and structural checks for all four resource containers, tile set and the only original map. The original 17 Hz cadence is preserved using a monotonic clock and a single sleep. Retain the session across Activity recreation, clear input on pause/focus loss, stop the worker on exit, and re-create it after termination. The missing STIT audio chunk is mapped to the author's MIDI; actual sound parity is not claimed. New checks and lifecycle changes require CI and device verification.

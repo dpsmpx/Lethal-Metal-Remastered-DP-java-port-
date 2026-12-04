@@ -32,8 +32,40 @@ for p in java.rglob("*.java"):
         s = s.replace("mScreenHeight = getHeight();", "mScreenHeight = getHeight();\n      jbInit();")
         s = s.replace("private boolean mRunning;", "private volatile boolean mRunning;")
         s = s.replace("      Thread.yield();", "      com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);")
-        s = s.replace("      mOldTime = System.currentTimeMillis();", "      com.dpsmpx.lethalmetal.RuntimeBridge.awaitActive();\n      if (!isRunning()) break;\n      dispatchKeys();\n      mOldTime = System.currentTimeMillis();")
+        s = s.replace("      mOldTime = System.currentTimeMillis();", "      while (!com.dpsmpx.lethalmetal.RuntimeBridge.isActive() && isRunning()) com.dpsmpx.lethalmetal.RuntimeBridge.sleep(25);\n      if (!isRunning()) break;\n      dispatchKeys();\n      mOldTime = android.os.SystemClock.elapsedRealtime();")
+        old_wait = "while ((System.currentTimeMillis() - mOldTime) < 1000 / 17)\n      {\n        com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);\n      }"
+        assert old_wait in s
+        s = s.replace(old_wait, "com.dpsmpx.lethalmetal.RuntimeBridge.sleep(Math.max(0, 1000 / 17 - (android.os.SystemClock.elapsedRealtime() - mOldTime)));")
+        s = s.replace("private volatile boolean mRunning;", "private volatile boolean mRunning;\n  private Thread worker;")
+        s = s.replace("new Thread(this).start();", 'worker = new Thread(this, "LethalMetal-17Hz"); worker.start();')
+        s = s.replace("    if (mInstance == null)", "    if (mInstance != null && !mInstance.isRunning()) { if (!mInstance.shutdown()) throw new IllegalStateException(\"Previous game worker still stopping\"); mInstance = null; }\n    if (mInstance == null)", 1)
+        s = s.replace("  public void setText(String _text)", """  public boolean shutdown() {
+    setRunning(false);
+    if (worker != null && worker != Thread.currentThread()) {
+      try { worker.join(750); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+    return worker == null || !worker.isAlive();
+  }
+
+  @Override protected void clearInputState() {
+    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;
+  }
+
+  public void setText(String _text)""")
         # The first matching line is inside the constructor catch; later ones are commented-out catches.
         s = s.replace("      //e.printStackTrace();", "      e.printStackTrace();", 1)
+    if p.name == "CFeedback.java":
+        # Reference data has no STIT chunk; Android uses the supplied original MIDI instead.
+        start = s.index("    // load the sounds from disk", s.index("public void addSound"))
+        end = s.index("  public void playSound", start)
+        s = s[:start] + """    if ("STIT".equals(_audioFile) && mSounds.isEmpty()) {
+      Sound sound = new Sound(new byte[0], 1);
+      sound.setGain(255);
+      mSounds.addElement(sound);
+    }
+  }
+
+""" + s[end:]
+        s = s.replace("if (!mSoundState)", "if (!mSoundState || _index < 0 || _index >= mSounds.size())")
     p.write_text(s, encoding="utf-8")
 print("Prepared", len(list(java.rglob("*.java"))), "original Java files and", len(list(assets.iterdir())), "assets")
