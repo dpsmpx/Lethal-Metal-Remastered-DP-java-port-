@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.dpsmpx.lethalmetal'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.dpsmpx.lethalmetal'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0-dev'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/original/java')
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/original/assets')
+}
+tasks.register('prepareOriginal', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'python3', 'tools/prepare_original.py', project.layout.buildDirectory.dir('generated/original').get().asFile.absolutePath
+    inputs.dir rootProject.file('.upstream')
+    inputs.file rootProject.file('tools/prepare_original.py')
+    outputs.dir layout.buildDirectory.dir('generated/original')
+}
+tasks.named('preBuild').configure { dependsOn 'prepareOriginal' }
