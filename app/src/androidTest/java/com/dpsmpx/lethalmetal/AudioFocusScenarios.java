@@ -23,6 +23,7 @@ final class AudioFocusScenarios {
             data=ResourceBytes.read(stream,4096);
         }
         Sound sound=new Sound(data,1),other=new Sound(data,1);
+        final String[] outcome={"not_completed"};
         ins.runOnMainSync(()->{
             Sound.stopAll();
             try{
@@ -31,6 +32,7 @@ final class AudioFocusScenarios {
                 if(sound.getState()==Sound.SOUND_STOPPED){
                     // Android can legitimately deny focus. No stale lease is allowed.
                     check(listener(sound)==null,"focus denial cleanup");
+                    outcome[0]="unavailable";
                     System.out.println("QA audio focus acquisition unavailable; loss-callback checks skipped");
                     return;
                 }
@@ -55,8 +57,16 @@ final class AudioFocusScenarios {
                     last.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
                     check(other.getState()==Sound.SOUND_STOPPED,"stale gain ignored");
                 }else check(listener(other)==null,"second focus denial cleanup");
+                outcome[0]="pass";
                 System.out.println("PASS: audio focus replacement, loss, stale callback and stop cleanup");
             }finally{sound.stop();other.stop();Sound.stopAll();}
         });
+        java.io.File dir=new java.io.File(ins.getTargetContext().getFilesDir(),"qa-session");
+        check(dir.isDirectory()||dir.mkdirs(),"audio report directory");
+        try(java.io.PrintWriter report=new java.io.PrintWriter(new java.io.File(dir,"audio-focus.txt"),"UTF-8")){
+            report.println("focus_callback_test="+outcome[0]);
+            report.println("audible_output_verified=false");
+            check(!report.checkError(),"audio report");
+        }
     }
 }

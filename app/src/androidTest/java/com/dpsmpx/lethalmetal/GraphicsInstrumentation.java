@@ -9,11 +9,18 @@ import javax.microedition.lcdui.Image;
 
 /** Device-side test, using actual Android software Canvas. Run via adb am instrument. */
 public final class GraphicsInstrumentation extends Instrumentation {
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private String mode;
+    @Override public void onCreate(Bundle args){super.onCreate(args);mode=args==null?"full":args.getString("qa_mode","full");start();}
     @Override public void onStart(){
         Bundle result=new Bundle();
         try{
             RuntimeBridge.context=getTargetContext().getApplicationContext();
+            if("restart-seed".equals(mode)||"restart-verify".equals(mode)){
+                ProcessRestartScenarios.run(this,mode);
+                result.putString("stream","PASS: "+mode+"\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
+            if(!"full".equals(mode))throw new AssertionError("unknown QA mode");
             Image img=Image.createImage(12,12);
             Graphics g=img.getGraphics();
             g.setColor(0x123456);g.fillRect(0,0,12,12);

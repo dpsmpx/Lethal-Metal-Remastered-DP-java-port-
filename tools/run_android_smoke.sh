@@ -3,7 +3,7 @@ set -euo pipefail
 mkdir -p qa-runtime
 collect() {
   adb logcat -d -t 3000 > qa-runtime/logcat.txt || true
-  for file in reference-parity.csv reference-objects.csv reference-ai.csv reference-frames.csv reference-menus.csv deterministic-route.csv deterministic-attempts.csv deterministic-summary.txt deterministic-end.png continuation-attempts.csv continuation-route.csv continuation-summary.txt continuation-end.png combat-attempts.csv combat-route.csv combat-summary.txt reference-full-route.csv weapon-route-probes.csv keypad-route.csv keypad-summary.txt keypad-end.png memory-pressure.csv parity-port-0.png parity-reference-0.png parity-port-45.png parity-reference-45.png parity-port-90.png parity-reference-90.png timing.csv replay.csv start.png movement.png end.png route.csv route-attempts.csv route-summary.txt route-start.png route-end.png route-step-12.png route-step-24.png route-step-36.png route-step-48.png route-jump-0.png route-jump-1.png route-jump-2.png route-jump-3.png; do
+  for file in reference-parity.csv reference-objects.csv reference-ai.csv reference-frames.csv reference-menus.csv deterministic-route.csv deterministic-attempts.csv deterministic-summary.txt deterministic-end.png continuation-attempts.csv continuation-route.csv continuation-summary.txt continuation-end.png combat-attempts.csv combat-route.csv combat-summary.txt reference-full-route.csv weapon-route-probes.csv keypad-route.csv keypad-summary.txt keypad-end.png memory-pressure.csv audio-focus.txt process-restart.txt parity-port-0.png parity-reference-0.png parity-port-45.png parity-reference-45.png parity-port-90.png parity-reference-90.png timing.csv replay.csv start.png movement.png end.png route.csv route-attempts.csv route-summary.txt route-start.png route-end.png route-step-12.png route-step-24.png route-step-36.png route-step-48.png route-jump-0.png route-jump-1.png route-jump-2.png route-jump-3.png; do
     if ! adb exec-out run-as com.dpsmpx.lethalmetal cat "files/qa-session/$file" > "qa-runtime/$file"; then
       rm -f "qa-runtime/$file"
     fi
@@ -31,6 +31,15 @@ timeout 360 adb shell am instrument -w -r com.dpsmpx.lethalmetal.test/com.dpsmpx
 grep -q 'INSTRUMENTATION_CODE: -1' qa-runtime/instrumentation.txt
 grep -q 'PASS: software Canvas' qa-runtime/instrumentation.txt
 
+# Use dedicated test-only modes on the disposable CI installation. Never clear data.
+timeout 45 adb shell am instrument -w -r -e qa_mode restart-seed com.dpsmpx.lethalmetal.test/com.dpsmpx.lethalmetal.GraphicsInstrumentation | tee qa-runtime/restart-seed.log
+grep -q 'INSTRUMENTATION_CODE: -1' qa-runtime/restart-seed.log
+grep -q 'PASS: restart-seed' qa-runtime/restart-seed.log
+adb shell am force-stop com.dpsmpx.lethalmetal
+timeout 45 adb shell am instrument -w -r -e qa_mode restart-verify com.dpsmpx.lethalmetal.test/com.dpsmpx.lethalmetal.GraphicsInstrumentation | tee qa-runtime/restart-verify.log
+grep -q 'INSTRUMENTATION_CODE: -1' qa-runtime/restart-verify.log
+grep -q 'PASS: restart-verify' qa-runtime/restart-verify.log
+
 # Collect first, then render the trace. Keep the EXIT handler for failed instrumentation.
 collect
 test -s qa-runtime/reference-parity.csv
@@ -40,6 +49,11 @@ test -s qa-runtime/reference-frames.csv
 test -s qa-runtime/reference-menus.csv
 test -s qa-runtime/memory-pressure.csv
 cat qa-runtime/memory-pressure.csv
+test -s qa-runtime/audio-focus.txt
+cat qa-runtime/audio-focus.txt
+test -s qa-runtime/process-restart.txt
+cat qa-runtime/process-restart.txt
+grep -qx 'result=pass' qa-runtime/process-restart.txt
 test -s qa-runtime/deterministic-route.csv
 test -s qa-runtime/deterministic-attempts.csv
 test -s qa-runtime/deterministic-summary.txt
