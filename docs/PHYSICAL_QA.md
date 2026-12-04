@@ -37,3 +37,5 @@ The tool saves a local JSON report after each answer; interruption preserves com
 Offline tests: `python3 tools/tests/test_physical_qa.py`.
 
 No physical results are claimed until reports from actual devices are reviewed.
+
+For audio, also start the original theme while another media app is playing, and interrupt it with another app requesting audio focus. Verify the short theme stops and does not automatically restart on regaining focus. Do not change the saved sound preference merely because focus was lost.

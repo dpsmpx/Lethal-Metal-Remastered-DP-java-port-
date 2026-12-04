@@ -85,6 +85,7 @@ final class GameplaySmoke {
             System.out.println("QA startup_ms="+bootMs);
             waitFrames(game,8);
             verifyLayout(instrumentation,activity);
+            AudioFocusScenarios.run(instrumentation);
             RuntimeTimingScenarios.run(instrumentation,activity,game,bootMs);
             RootTouchScenarios.run(instrumentation,activity,game);
             // Options, help and credits via the original menu state machine.

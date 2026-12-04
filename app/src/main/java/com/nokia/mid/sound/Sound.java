@@ -2,6 +2,11 @@ package com.nokia.mid.sound;
 
 import android.media.MediaPlayer;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.AudioFocusRequest;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.res.AssetFileDescriptor;
 import com.dpsmpx.lethalmetal.RuntimeBridge;
 import com.dpsmpx.lethalmetal.ResourceBytes;
@@ -15,6 +20,11 @@ public final class Sound {
     private static Sound current;
     private final String asset;
     private MediaPlayer player;
+    private AudioManager audioManager;
+    private AudioManager.OnAudioFocusChangeListener focusListener;
+    private Object focusRequest;
+    private static final AudioAttributes ATTRIBUTES=new AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
     private int remaining;
     private float gain=1;
     public Sound(byte[] data,int format){
@@ -32,10 +42,56 @@ public final class Sound {
         }
     }
     public int getState(){synchronized(Sound.class){return player!=null?SOUND_PLAYING:SOUND_STOPPED;}}
+    // A focus callback belongs to a single playback attempt, not just a Sound object.
+    // Old callbacks delivered after replacement or stop must never stop the new attempt.
+    private boolean requestFocus(){
+        audioManager=(AudioManager)RuntimeBridge.context.getSystemService(android.content.Context.AUDIO_SERVICE);
+        if(audioManager==null)return false;
+        focusListener=new AudioManager.OnAudioFocusChangeListener(){
+            @Override public void onAudioFocusChange(int change){
+                synchronized(Sound.class){
+                    if(focusListener!=this||current!=Sound.this)return;
+                    // The original short theme is not resumed after any interruption.
+                    if(change==AudioManager.AUDIOFOCUS_LOSS||
+                       change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT||
+                       change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)release();
+                }
+            }
+        };
+        if(Build.VERSION.SDK_INT>=26){
+            focusRequest=Focus26.create(focusListener);
+            return Focus26.request(audioManager,focusRequest)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        }
+        return audioManager.requestAudioFocus(focusListener,AudioManager.STREAM_MUSIC,
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+    @android.annotation.TargetApi(26)
+    private static final class Focus26 {
+        static Object create(AudioManager.OnAudioFocusChangeListener listener){
+            return new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(ATTRIBUTES).setWillPauseWhenDucked(true)
+                .setOnAudioFocusChangeListener(listener,new Handler(Looper.getMainLooper())).build();
+        }
+        static int request(AudioManager manager,Object request){
+            return manager.requestAudioFocus((AudioFocusRequest)request);
+        }
+        static void abandon(AudioManager manager,Object request){
+            manager.abandonAudioFocusRequest((AudioFocusRequest)request);
+        }
+    }
     private void release(){
         MediaPlayer old=player;player=null;remaining=0;
+        AudioManager manager=audioManager;audioManager=null;
+        AudioManager.OnAudioFocusChangeListener listener=focusListener;focusListener=null;
+        Object request=focusRequest;focusRequest=null;
         if(current==this)current=null;
-        if(old!=null)old.release();
+        try{if(old!=null)old.release();}
+        finally{
+            if(manager!=null&&listener!=null){
+                if(Build.VERSION.SDK_INT>=26&&request!=null)Focus26.abandon(manager,request);
+                else manager.abandonAudioFocus(listener);
+            }
+        }
     }
     public void stop(){synchronized(Sound.class){release();}}
     public static synchronized void stopAll(){if(current!=null)current.release();}
@@ -45,8 +101,10 @@ public final class Sound {
             if(!RuntimeBridge.isActive())return;
             stopAll();
             try(AssetFileDescriptor fd=RuntimeBridge.context.getAssets().openFd(asset)){
-                player=new MediaPlayer();current=this;remaining=loops;
-                player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+                current=this;
+                if(!requestFocus()||!RuntimeBridge.isActive()){release();return;}
+                player=new MediaPlayer();remaining=loops;
+                player.setAudioAttributes(ATTRIBUTES);
                 player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
                 player.setVolume(gain,gain);player.setLooping(loops==0);
                 player.setOnPreparedListener(mp->{synchronized(Sound.class){

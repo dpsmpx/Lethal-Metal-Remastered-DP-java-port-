@@ -14,7 +14,7 @@ CASES = (
     ("layout", "Portrait game view and all keypad keys are visible and usable."),
     ("menus", "Navigate main menu, help, credits, options and pause; exit and relaunch."),
     ("input", "Test held movement, rapid taps, jump, crouch, roll, fire, and releasing/dragging out of keys."),
-    ("sound", "With media volume audible, hear the title theme; toggle off/on, verify silence while disabled and after leaving."),
+    ("sound", "With media volume audible, hear the title theme; toggle off/on, verify silence while disabled and after leaving; interrupt with another app taking audio focus, verify no automatic replay."),
     ("lifecycle", "During active play, background and resume ten times; check no stuck movement or duplicate simulation."),
     ("persistence", "Reach a real checkpoint, exit normally, reopen and Continue; verify checkpoint and sound preference."),
     ("obstacle", "Cross the first obstacle alive using the actual keypad; record approximate route or failure."),
