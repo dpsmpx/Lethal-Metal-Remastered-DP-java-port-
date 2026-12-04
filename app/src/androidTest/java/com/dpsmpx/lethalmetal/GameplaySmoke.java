@@ -91,6 +91,8 @@ final class GameplaySmoke {
             check(game.hasLoadedPlayer(),"map did not initialize player");
             tap(instrumentation,activity,game,-7);screen(game,GameScreen.GS_PAUSE_MENU);
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
+            // Exercise real map triggers while the game worker is quiescent.
+            StoryScenarios.run(instrumentation,activity,game);
             // Exercise original input and frame updates; no claim of exhaustive physics parity.
             tap(instrumentation,activity,game,54);tap(instrumentation,activity,game,49);tap(instrumentation,activity,game,53);tap(instrumentation,activity,game,48);
             check(game.isRunning(),"game stopped on input");

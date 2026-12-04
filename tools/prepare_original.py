@@ -57,6 +57,26 @@ for p in java.rglob("*.java"):
   public int getPublishedScreen() { return publishedScreen; }
   public boolean hasLoadedPlayer() { return mLevel != null && mLevel.mPlayer != null; }""")
         s = s.replace("      serviceRepaints();", "      serviceRepaints();\n      publishedScreen = mCurrentScreen;")
+        # Screen changes must not inherit held keys (notably FIRE into an end screen).
+        old = "    mCurrentScreen = _v;"
+        assert old in s
+        s = s.replace(old, old + "\n    clearInputState();")
+        # Reset pause selection on every entry, matching the options menu.
+        old = "      case GS_PAUSE_MENU:\n        break;\n\n      case GS_OPTIONS_MENU:"
+        assert old in s
+        s = s.replace(old, "      case GS_PAUSE_MENU:\n        mCurrentPauseOption = 0;\n        break;\n\n      case GS_OPTIONS_MENU:")
+        # Bound text parsing to the existing five-line display; preserve literal backslash-n separators.
+        start = s.index("  public void setText(String _text)")
+        end = s.index("  protected void keyPressed", start)
+        s = s[:start] + r'''  public void setText(String _text)
+  {
+    String normalized = _text == null ? "" : _text.replace("\\n", "\n");
+    String[] lines = normalized.split("\n", -1);
+    mTextLinesSize = Math.min(lines.length, mText.length);
+    for (int i = 0; i < mText.length; i++) mText[i] = i < mTextLinesSize ? lines[i] : "";
+  }
+
+''' + s[end:]
         # SetScreen(GS_GAME) does the level initialization for GS_ENDLEVEL.
         old = "      case GS_ENDLEVEL:\n        if (lEnter)\n        {\n          initLevel();\n          SetScreen(GS_GAME);"
         assert old in s
@@ -68,6 +88,11 @@ for p in java.rglob("*.java"):
         import re
         s, n = re.subn(r"(void ManageObjCollision\(CObjBase _obj\)\s*\{)", r"\1\n    if (_obj == null || _obj.mTerminated || mTerminated) return;", s, count=1)
         assert n == 1, p.name
+    if p.name in ("CObjTriggerText.java", "CObjTriggerSave.java", "CObjTriggerEnd.java"):
+        # A single-use trigger may be called more than once in the same tick.
+        old = "  public void ManageObjCollision(CObjBase _obj)\n  {"
+        assert old in s
+        s = s.replace(old, old + "\n    if (mTerminated || _obj == null || _obj.GetTerminated() || _obj.IsDead()) return;")
     if p.name == "CObjectManager.java":
         # A restarted level must not retain bullets owned by objects from the old map.
         old = "    mObjects.removeAllElements();\n    mPlayer = null;"

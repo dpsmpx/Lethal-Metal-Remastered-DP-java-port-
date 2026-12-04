@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
         view=new GameView();view.setTag("game-window");
         layout.addView(view,new LinearLayout.LayoutParams(-1,0,44));
         LinearLayout keypad=new LinearLayout(this);keypad.setTag("phone-keypad");
-        keypad.setOrientation(LinearLayout.VERTICAL);
+        keypad.setOrientation(LinearLayout.VERTICAL);keypad.setMotionEventSplittingEnabled(true);
         layout.addView(keypad,new LinearLayout.LayoutParams(-1,0,56));
         LinearLayout soft=row(keypad,0.8f);
         addKey(soft,"—","LEFT SOFT",-6,1);
@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
     private void immersive(){getWindow().getDecorView().setSystemUiVisibility(5894);}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private LinearLayout row(LinearLayout parent,float weight){
-        LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);r.setMotionEventSplittingEnabled(true);
         parent.addView(r,new LinearLayout.LayoutParams(-1,0,weight));return r;
     }
     private void row3(LinearLayout parent,String a,String aa,int ka,String b,String bb,int kb,String c,String cc,int kc){
@@ -140,6 +140,11 @@ public final class MainActivity extends Activity {
                 pointer=e.getPointerId(index);press(this);return true;
             }
             if(action==MotionEvent.ACTION_CANCEL){release(this);return true;}
+            if(action==MotionEvent.ACTION_MOVE&&pointer!=-1){
+                int i=e.findPointerIndex(pointer);
+                if(i<0||e.getX(i)<0||e.getY(i)<0||e.getX(i)>=getWidth()||e.getY(i)>=getHeight())release(this);
+                return true;
+            }
             if((action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP)&&e.getPointerId(index)==pointer){
                 release(this);touchClick=true;performClick();touchClick=false;
             }
