@@ -20,3 +20,6 @@ gradle :app:assembleDebug :app:lintDebug
 ```
 
 Current limitations: the first bridge is unverified; sound uses upstream MIDI as a provisional adaptation; original single-key behavior remains; no device smoke test has run. The original source is materialized during build from the pinned upstream, not copied into the initial repository. Before APK distribution, publish a complete corresponding-source bundle including upstream sources, patches, scripts and licenses.
+
+## CI signing
+Trusted main-branch builds and manual runs on main build and verify a release APK using KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. Secrets are scoped to signing only; pull requests run unsigned-by-user debug checks. The workflow uploads signed APK, SHA-256 and corresponding source as artifacts, not a public GitHub Release. Signature and compilation remain subject to CI verification.

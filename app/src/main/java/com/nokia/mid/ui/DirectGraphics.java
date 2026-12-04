@@ -4,7 +4,7 @@ import android.graphics.Paint;
 public final class DirectGraphics {
     public static final int FLIP_HORIZONTAL=0x2000,FLIP_VERTICAL=0x4000,ROTATE_90=90,ROTATE_180=180,ROTATE_270=270,TYPE_USHORT_4444_ARGB=4444;
     private final Graphics g;
-    private static final ThreadLocal<int[]> buffer=ThreadLocal.withInitial(()->new int[256]);
+    private static final ThreadLocal<int[]> buffer=new ThreadLocal<int[]>() { @Override protected int[] initialValue(){return new int[256];} };
     public DirectGraphics(Graphics g){this.g=g;}
     private void transform(int x,int y,int w,int h,int manipulation){
         int angle=manipulation&0x1fff;

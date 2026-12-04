@@ -31,8 +31,56 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Build unsigned release APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Sign and verify release APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then echo "::error::Missing signing secret $name"; exit 1; fi
+          done
+          umask 077
+          keyfile="$(mktemp "$RUNNER_TEMP/lethal-metal-keystore.XXXXXX")"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keyfile"
+          unset KEYSTORE_BASE64
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p dist
+          "$tools/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/lethal-metal-aligned.apk"
+          "$tools/apksigner" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out dist/lethal-metal-release.apk "$RUNNER_TEMP/lethal-metal-aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs dist/lethal-metal-release.apk
+          "$tools/zipalign" -c -p 4 dist/lethal-metal-release.apk
+          sha256sum dist/lethal-metal-release.apk > dist/SHA256SUMS.txt
+      - name: Prepare corresponding source bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/lethal-metal-source/port" "$RUNNER_TEMP/lethal-metal-source/port/.upstream" dist
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/lethal-metal-source/port"
+          git -C .upstream archive HEAD src data res dev doc README.md LICENSE-GPL3 LICENSE-CC-BY-NC-SA.txt build.sh build.bat build_en.bat run_emulator.bat | tar -x -C "$RUNNER_TEMP/lethal-metal-source/port/.upstream"
+          git -C .upstream rev-parse HEAD > "$RUNNER_TEMP/lethal-metal-source/port/.upstream/REVISION"
+          # Include the exact adapted sources as built, without any signing material.
+          cp -a app/build/generated/original "$RUNNER_TEMP/lethal-metal-source/port/generated-original"
+          tar -czf dist/lethal-metal-corresponding-source.tar.gz -C "$RUNNER_TEMP/lethal-metal-source" port
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: lethal-metal-signed-release
+          path: |
+            dist/lethal-metal-release.apk
+            dist/SHA256SUMS.txt
+            dist/lethal-metal-corresponding-source.tar.gz
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: lethal-metal-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            dist/lethal-metal-corresponding-source.tar.gz
           if-no-files-found: error

@@ -33,6 +33,7 @@ for p in java.rglob("*.java"):
         s = s.replace("private boolean mRunning;", "private volatile boolean mRunning;")
         s = s.replace("      Thread.yield();", "      com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);")
         s = s.replace("      mOldTime = System.currentTimeMillis();", "      com.dpsmpx.lethalmetal.RuntimeBridge.awaitActive();\n      if (!isRunning()) break;\n      dispatchKeys();\n      mOldTime = System.currentTimeMillis();")
-        s = s.replace("      //e.printStackTrace();", "      e.printStackTrace();")
+        # The first matching line is inside the constructor catch; later ones are commented-out catches.
+        s = s.replace("      //e.printStackTrace();", "      e.printStackTrace();", 1)
     p.write_text(s, encoding="utf-8")
 print("Prepared", len(list(java.rglob("*.java"))), "original Java files and", len(list(assets.iterdir())), "assets")
