@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
 """Materialize the pinned, unmodified game plus explicit Android adaptations."""
-import pathlib, shutil, subprocess, sys, re
+import pathlib, shutil, subprocess, sys, re, hashlib, json
 root = pathlib.Path(__file__).resolve().parents[1]
 src = root / ".upstream"
 revision = "e0483c7ef81c8a95fff1822264e0d335c79ab365"
 if not src.exists():
     raise SystemExit("Run: git clone https://github.com/stefandee/lethalmetal.git .upstream && git -C .upstream checkout " + revision)
-if subprocess.check_output(["git", "-C", str(src), "rev-parse", "HEAD"], text=True).strip() != revision:
-    raise SystemExit("Unexpected upstream revision")
-if subprocess.check_output(["git", "-C", str(src), "status", "--porcelain"], text=True).strip():
-    raise SystemExit("Upstream must be clean")
+if (src / ".git").exists():
+    if subprocess.check_output(["git", "-C", str(src), "rev-parse", "HEAD"], text=True).strip() != revision:
+        raise SystemExit("Unexpected upstream revision")
+    if subprocess.check_output(["git", "-C", str(src), "status", "--porcelain"], text=True).strip():
+        raise SystemExit("Upstream must be clean")
+else:
+    # Exported corresponding-source archive: validate its declared revision and all files.
+    manifest = json.loads((root / "upstream-source-manifest.json").read_text(encoding="utf-8"))
+    if manifest["revision"] != revision:
+        raise SystemExit("Unexpected exported revision")
+    actual = {p.relative_to(src).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in src.rglob("*") if p.is_file()}
+    if actual != manifest["files"]:
+        raise SystemExit("Exported upstream files missing or changed")
 out = pathlib.Path(sys.argv[1])
 if out.exists():
     shutil.rmtree(out)
@@ -133,12 +143,12 @@ for p in java.rglob("*.java"):
     if (tileX < -1 || tileX > mLevel.mEnvManager.GetWidth()) { mTerminated = true; return; }
     int lColData = mLevel.mEnvManager.GetCollisionMap(tileX, mRealY >> 4);""")
     if p.name == "CXSprite.java":
-        # The original 2x loop omitted the final column and allocated a row on every draw.
-        start = s.index("       short[] lLine = new short[lW * 2];")
-        end = s.index("\n     }", start)
-        s = s[:start] + """       DirectUtils.getDirectGraphics(g).drawPixelsScaled(mTempPixels, true, 0, lW,
-                                                   _x, _y, lW, lH, _effect,
-                                                   DirectGraphics.TYPE_USHORT_4444_ARGB, 2);""" + s[end:]
+        # The packed source and palette are immutable after Init. Cache decoded, transformed cells.
+        start = s.index("     if (mLastCell != _cell)")
+        end = s.index("\n   //}", start)
+        s = s[:start] + """     com.nokia.mid.ui.SpriteRasterCache.draw(g, this, _cell, mPixels, mPallete,
+         mOffset[_cell], lW, lH, _x, _y, _effect, _zoom == 1 ? 1 : 2);
+""" + s[end:]
     if p.name == "CFeedback.java":
         # Reference data has no STIT chunk; Android uses the supplied original MIDI instead.
         start = s.index("    // load the sounds from disk", s.index("public void addSound"))

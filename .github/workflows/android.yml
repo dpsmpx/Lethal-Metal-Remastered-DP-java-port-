@@ -97,7 +97,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/lethal-metal-source/port" "$RUNNER_TEMP/lethal-metal-source/port/.upstream" dist
           git archive HEAD | tar -x -C "$RUNNER_TEMP/lethal-metal-source/port"
           git -C .upstream archive HEAD src data res dev doc README.md LICENSE-GPL3 LICENSE-CC-BY-NC-SA.txt build.sh build.bat build_en.bat run_emulator.bat | tar -x -C "$RUNNER_TEMP/lethal-metal-source/port/.upstream"
-          git -C .upstream rev-parse HEAD > "$RUNNER_TEMP/lethal-metal-source/port/.upstream/REVISION"
+          python3 tools/source_manifest.py "$RUNNER_TEMP/lethal-metal-source/port" "$(git -C .upstream rev-parse HEAD)"
+          # Rebuild generated sources from the exported tree, without .git, and compare byte-for-byte.
+          python3 "$RUNNER_TEMP/lethal-metal-source/port/tools/prepare_original.py" "$RUNNER_TEMP/export-rebuilt"
+          diff -r app/build/generated/original "$RUNNER_TEMP/export-rebuilt"
           # Include the exact adapted sources as built, without any signing material.
           cp -a app/build/generated/original "$RUNNER_TEMP/lethal-metal-source/port/generated-original"
           tar -czf dist/lethal-metal-corresponding-source.tar.gz -C "$RUNNER_TEMP/lethal-metal-source" port
