@@ -15,6 +15,7 @@ public final class MainActivity extends Activity {
     private main.MainMIDlet midlet;
     private final ArrayList<PhoneKey> keys=new ArrayList<>();
     private PhoneKey activeKey;
+    private final SingleKeyInput input=new SingleKeyInput(this::send);
     private static final int PANEL=0xff171b21, KEY=0xff303842, TEXT=0xfff0f3f6, ACCENT=0xffb1d5b5;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);RuntimeBridge.context=getApplicationContext();RuntimeBridge.activity=this;
@@ -74,14 +75,19 @@ public final class MainActivity extends Activity {
     private void send(int key,boolean down){Canvas screen=RuntimeBridge.screen;if(screen!=null&&RuntimeBridge.isActive())screen.enqueueKey(key,down);}
     private void press(PhoneKey key){
         if(activeKey==key)return;
-        if(activeKey!=null){send(activeKey.code,false);activeKey.setPressed(false);activeKey.pointer=-1;}
-        activeKey=key;key.setPressed(true);send(key.code,true);
+        clearTouchVisual();
+        activeKey=key;key.setPressed(true);input.press(key,key.code);
     }
     private void release(PhoneKey key){
-        if(activeKey==key){send(key.code,false);activeKey=null;}
+        input.release(key);
+        if(activeKey==key)activeKey=null;
         key.setPressed(false);key.pointer=-1;
     }
+    private void clearTouchVisual(){
+        if(activeKey!=null){activeKey.setPressed(false);activeKey.pointer=-1;activeKey=null;}
+    }
     private void resetInput(){
+        input.clear();
         activeKey=null;for(PhoneKey key:keys){key.pointer=-1;key.setPressed(false);}
         Canvas screen=RuntimeBridge.screen;if(screen!=null)screen.resetInput();
     }
@@ -98,8 +104,22 @@ public final class MainActivity extends Activity {
         }
         super.onDestroy();
     }
-    @Override public boolean onKeyDown(int key,KeyEvent e){int mapped=map(key);if(mapped!=0){if(e.getRepeatCount()==0)send(mapped,true);return true;}return super.onKeyDown(key,e);}
-    @Override public boolean onKeyUp(int key,KeyEvent e){int mapped=map(key);if(mapped!=0){send(mapped,false);return true;}return super.onKeyUp(key,e);}
+    // Intercept mapped hardware keys before focused keypad children consume DPAD/ENTER.
+    // Device and physical key code together identify the press; aliases are not owners.
+    @Override public boolean dispatchKeyEvent(KeyEvent e){
+        int mapped=map(e.getKeyCode());
+        if(mapped==0)return super.dispatchKeyEvent(e);
+        Long owner=((long)e.getDeviceId()<<32)|(e.getKeyCode()&0xffffffffL);
+        if(e.getAction()==KeyEvent.ACTION_DOWN){
+            if(e.getRepeatCount()==0&&RuntimeBridge.isActive()){
+                clearTouchVisual();
+                input.press(owner,mapped);
+            }
+            return true;
+        }
+        if(e.getAction()==KeyEvent.ACTION_UP){input.release(owner);return true;}
+        return true;
+    }
     private int map(int key){
         if(key>=KeyEvent.KEYCODE_0&&key<=KeyEvent.KEYCODE_9)return 48+key-KeyEvent.KEYCODE_0;
         if(key>=KeyEvent.KEYCODE_NUMPAD_0&&key<=KeyEvent.KEYCODE_NUMPAD_9)return 48+key-KeyEvent.KEYCODE_NUMPAD_0;

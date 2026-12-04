@@ -34,6 +34,12 @@ final class RootTouchScenarios {
             check(key!=null&&key.isPressed()==expected,"key visual state "+code);
         });
     }
+    private static void hardware(Instrumentation ins,Activity a,int code,int action){
+        ins.runOnMainSync(()->{
+            android.view.KeyEvent e=new android.view.KeyEvent(action,code);
+            check(a.dispatchKeyEvent(e),"mapped hardware event "+code);
+        });
+    }
     static void run(Instrumentation ins,Activity a,GameScreen game){
         check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"root test starts in main menu");
         long down=SystemClock.uptimeMillis();
@@ -58,6 +64,19 @@ final class RootTouchScenarios {
         check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"cancel must not latch down key");
         tap(ins,a,game,50);tap(ins,a,game,50);
         check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"main menu restored");
-        System.out.println("PASS: root-dispatched touch, drag-out release, cancel and real menu navigation");
+        // A hardware direction interrupts an actual touch hold even if a keypad view has focus.
+        down=SystemClock.uptimeMillis();
+        send(ins,a,56,MotionEvent.ACTION_DOWN,down,false);
+        pressed(ins,a,56,true);SessionReplay.frames(game,3);
+        hardware(ins,a,android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.ACTION_DOWN);
+        pressed(ins,a,56,false);SessionReplay.frames(game,3);
+        send(ins,a,56,MotionEvent.ACTION_UP,down,false);
+        hardware(ins,a,android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.ACTION_UP);
+        SessionReplay.frames(game,3);
+        // Original main-menu cursor returned to New Game; stale release did not introduce another press.
+        try{
+            check(((Number)ReferenceObjectScenarios.get(game,"mCurrentMainMenuOption")).intValue()==0,"mixed input menu cursor");
+        }catch(Exception e){throw new AssertionError(e);}
+        System.out.println("PASS: root-dispatched touch, drag-out release, cancel, mixed hardware input and real menu navigation");
     }
 }

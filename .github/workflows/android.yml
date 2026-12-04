@@ -38,8 +38,9 @@ jobs:
           python3 tools/tests/test_route_compare.py
           python3 tools/map_diagnostics.py --output "$RUNNER_TEMP/map-diagnostics"
           mkdir -p "$RUNNER_TEMP/host-tests"
-          javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java app/src/main/java/com/nokia/mid/ui/PixelRaster.java tools/tests/InputBufferTest.java tools/tests/PixelRasterTest.java app/src/main/java/com/dpsmpx/lethalmetal/TickPacer.java tools/tests/TickPacerTest.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceBytes.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceIndex.java tools/tests/ResourceIndexTest.java
+          javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java app/src/main/java/com/nokia/mid/ui/PixelRaster.java tools/tests/InputBufferTest.java app/src/main/java/com/dpsmpx/lethalmetal/SingleKeyInput.java tools/tests/SingleKeyInputTest.java tools/tests/PixelRasterTest.java app/src/main/java/com/dpsmpx/lethalmetal/TickPacer.java tools/tests/TickPacerTest.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceBytes.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceIndex.java tools/tests/ResourceIndexTest.java
           java -cp "$RUNNER_TEMP/host-tests" InputBufferTest
+          java -cp "$RUNNER_TEMP/host-tests" com.dpsmpx.lethalmetal.SingleKeyInputTest
           java -cp "$RUNNER_TEMP/host-tests" PixelRasterTest
           java -cp "$RUNNER_TEMP/host-tests" TickPacerTest
           java -cp "$RUNNER_TEMP/host-tests" ResourceIndexTest .upstream/res/Nokia3510i_ref/jar
