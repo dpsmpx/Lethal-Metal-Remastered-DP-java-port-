@@ -19,6 +19,19 @@ public final class ModernGameplayScenarios {
             if(o instanceof CObjPowerUp&&((CObjPowerUp)o).GetType()==type)return (CObjPowerUp)o;
         throw new AssertionError("pickup");
     }
+    private static void retain(CLevel l,CObjBase... objects){
+        l.mObjectManager.mObjects.removeAllElements();
+        for(CObjBase o:objects)l.mObjectManager.mObjects.addElement(o);
+    }
+    private static CObjButton terminal(CLevel l,int id){
+        for(Object o:l.mObjectManager.mObjects)
+            if(o instanceof CObjButton&&((CObjButton)o).getLinkedElevatorId()==id)return (CObjButton)o;
+        throw new AssertionError("linked terminal "+id);
+    }
+    private static void hint(CObjPlayer p,UseHint expected,String message){
+        UseHint actual=p.getUseHint();
+        check(actual==expected,message+" expected="+expected+" actual="+actual);
+    }
     private static void feet(CObjPlayer p,int x,int y){
         p.SetA(CObjPlayer.A_STOP_RIGHT);
         p.mRealX=x;p.mRealY=y-p.GetHeight();p.GetBB();
@@ -62,32 +75,52 @@ public final class ModernGameplayScenarios {
         try(PrintWriter out=new PrintWriter(new File(dir,"modern-gameplay.txt"),"UTF-8")){
             CLevel l=fresh();CObjPlayer p=l.mPlayer;
             CObjPowerUp hp=pickup(l,CObjPowerUp.POWER_HEALTH);
+            CObjPowerUp ammo=pickup(l,CObjPowerUp.POWER_AMMO);
+            retain(l,p,hp);
             beside(p,hp,2);
-            check(p.getUseHint()==UseHint.HEALTH_FULL,"full health feedback");
+            hint(p,UseHint.HEALTH_FULL,"full health feedback");
             p.ManageObjCollision(hp);
             check(!hp.GetTerminated()&&p.GetHP()==3,"full health preserves item");
-            p.SetHP(2);check(p.getUseHint()==UseHint.HEALTH,"available health feedback");
+            p.SetHP(2);hint(p,UseHint.HEALTH,"available health feedback");
             p.ManageObjCollision(hp);
             check(hp.GetTerminated()&&p.GetHP()==3,"automatic nearby health");
-            CObjPowerUp ammo=pickup(l,CObjPowerUp.POWER_AMMO);
-            p.mAmmo=1;beside(p,ammo,30);use(p);
+            retain(l,p,ammo);
+            beside(p,ammo,5);hint(p,UseHint.AMMO_FULL,"full ammo feedback");
+            p.mAmmo=1;beside(p,ammo,30);hint(p,UseHint.NONE,"no remote hint");use(p);
             check(!ammo.GetTerminated()&&p.mAmmo==1,"no remote pickup");
             beside(p,ammo,5);
-            check(p.getUseHint()==UseHint.AMMO,"available ammo feedback");
+            hint(p,UseHint.AMMO,"available ammo feedback");
             use(p);
             check(ammo.GetTerminated()&&p.mAmmo==Math.min(5,1+ammo.GetPower()),"USE nearby ammo");
             p.ManageObjCollision(ammo);check(p.mAmmo==Math.min(5,1+ammo.GetPower()),"cannot collect twice");
+            hint(p,UseHint.NONE,"consumed pickup no longer advertised");
             out.println("pickup_auto_and_use=pass");out.flush();
+            // Two eligible targets share a local interaction zone. Keep only actual
+            // original objects; align one item's collision box for this test fixture.
+            l=fresh();p=l.mPlayer;
+            CObjTouchElevator competingLift=l.mObjectManager.GetElevator(2);
+            CObjButton competingButton=terminal(l,2);
+            hp=pickup(l,CObjPowerUp.POWER_HEALTH);
+            retain(l,p,competingLift,competingButton,hp);
+            beside(p,competingButton,2);
+            hp.mBB.mLeft=competingButton.mBB.mLeft;hp.mBB.mRight=competingButton.mBB.mRight;
+            hp.mBB.mTop=competingButton.mBB.mTop;hp.mBB.mBottom=competingButton.mBB.mBottom;
+            hint(p,UseHint.CALL,"full inventory does not block lift call");
+            p.SetHP(2);hint(p,UseHint.HEALTH,"needed pickup wins over terminal");
+            use(p);
+            check(p.GetHP()==3&&hp.GetTerminated()&&competingLift.Does(CObjElevator.A_WAIT_IN1),"only advertised pickup executed");
+            hint(p,UseHint.CALL,"terminal exposed after pickup");
+            p.clearUseLatch();p.ComputeAction(1024);
+            check(competingLift.Does(CObjElevator.A_MOVE_TO2),"immediate second USE calls lift");
+            out.println("competing_interactions=pass");out.flush();
             for(int id=2;id<=5;id++){
                 l=fresh();p=l.mPlayer;
                 CObjTouchElevator lift=l.mObjectManager.GetElevator(id);
                 int x1=lift.mBB.mLeft,y1=lift.mBB.mTop;
-                CObjButton button=null;
-                for(Object o:l.mObjectManager.mObjects)if(o instanceof CObjButton&&
-                    ((CObjButton)o).getLinkedElevatorId()==id){button=(CObjButton)o;break;}
-                check(button!=null,"linked terminal");
+                CObjButton button=terminal(l,id);
+                retain(l,p,lift,button);
                 beside(p,button,2);
-                check(p.getUseHint()==UseHint.CALL,"terminal feedback "+id);
+                hint(p,UseHint.CALL,"terminal feedback "+id);
                 use(p);
                 check(lift.Does(CObjElevator.A_MOVE_TO2),"USE activates terminal "+id);
                 int outward=arrive(lift,CObjElevator.A_WAIT_IN2,null);
@@ -97,9 +130,9 @@ public final class ModernGameplayScenarios {
                     lift.Update();lift.ManageObjCollision(p);
                     check(lift.Does(CObjElevator.A_WAIT_IN2),"boarding does not auto-depart");
                 }
-                check(p.getUseHint()==UseHint.RIDE,"ride feedback");
+                hint(p,UseHint.RIDE,"ride feedback");
                 use(p);check(lift.Does(CObjElevator.A_MOVE_TO1),"return from endpoint 2");
-                check(p.getUseHint()==UseHint.MOVING,"moving feedback");
+                hint(p,UseHint.MOVING,"moving feedback");
                 int back=arrive(lift,CObjElevator.A_WAIT_IN1,p);
                 check(lift.mBB.mLeft==x1&&lift.mBB.mTop==y1,"original endpoint restored");
                 // Held USE must not trigger another departure upon arrival.
@@ -108,7 +141,7 @@ public final class ModernGameplayScenarios {
                 check(lift.Does(CObjElevator.A_MOVE_TO2),"release/repress without idle tick at endpoint 1");
                 arrive(lift,CObjElevator.A_WAIT_IN2,p);
                 feet(p,x1,y1+1);
-                check(p.getUseHint()==UseHint.CALL,"recall feedback");
+                hint(p,UseHint.CALL,"recall feedback");
                 use(p);
                 check(lift.Does(CObjElevator.A_MOVE_TO1),"recall from other endpoint");
                 arrive(lift,CObjElevator.A_WAIT_IN1,null);

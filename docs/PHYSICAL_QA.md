@@ -52,3 +52,5 @@ For modern touch layout, slide a finger directly between adjacent keys and acros
 Rapidly slide left/right and roll between simulation ticks; the latest direction should take effect rather than playing a backlog of obsolete movement commands. Confirm distinct fire, jump and USE taps are not lost. Press pause while touching a movement key, then resume; stale input must not affect the new screen.
 
 Check the 0-key context label while near an item (including full health/ammo), a call terminal and a lift before/during a ride. Verify a quick release/repress registers as a fresh action, but keeping the key held does not trigger repeated lift departures.
+
+When a needed pickup and a usable terminal overlap, the USE label prioritizes the pickup (unless already riding a lift). After collecting, the next distinct press can call the lift. A full item does not block another available interaction.

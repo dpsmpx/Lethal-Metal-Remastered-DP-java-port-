@@ -37,6 +37,14 @@ def modernize(name, s):
     }
     for (int i=0; i<objects.size(); i++) {
       CObjBase o = (CObjBase)objects.elementAt(i);
+      if (o instanceof CObjPowerUp && !o.GetTerminated() && near(o.mBB, 8)) {
+        int type = ((CObjPowerUp)o).GetType();
+        if ((type == CObjPowerUp.POWER_AMMO && mAmmo < 5)
+            || (type == CObjPowerUp.POWER_HEALTH && mHP < 3)) return o;
+      }
+    }
+    for (int i=0; i<objects.size(); i++) {
+      CObjBase o = (CObjBase)objects.elementAt(i);
       if (o instanceof CObjButton && !o.GetTerminated() && near(o.mBB, 6)) {
         CObjTouchElevator lift = mLevel.mObjectManager.GetElevator(((CObjButton)o).getLinkedElevatorId());
         if (lift != null && lift.Does(CObjElevator.A_WAIT_IN1)) return o;
@@ -46,14 +54,6 @@ def modernize(name, s):
       CObjBase o = (CObjBase)objects.elementAt(i);
       if (o instanceof CObjTouchElevator && !o.GetTerminated()
           && ((CObjTouchElevator)o).canRecallFrom(this)) return o;
-    }
-    for (int i=0; i<objects.size(); i++) {
-      CObjBase o = (CObjBase)objects.elementAt(i);
-      if (o instanceof CObjPowerUp && !o.GetTerminated() && near(o.mBB, 8)) {
-        int type = ((CObjPowerUp)o).GetType();
-        if ((type == CObjPowerUp.POWER_AMMO && mAmmo < 5)
-            || (type == CObjPowerUp.POWER_HEALTH && mHP < 3)) return o;
-      }
     }
     return null;
   }
