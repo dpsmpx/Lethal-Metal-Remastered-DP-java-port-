@@ -17,6 +17,14 @@ public final class RecordStore {
     public static void deleteRecordStore(String name)throws RecordStoreException{
         SharedPreferences.Editor e=prefs().edit();for(String key:prefs().getAll().keySet())if(key.startsWith(name+"/"))e.remove(key);e.commit();
     }
+    public static synchronized void replaceRecords(String name,byte[][] records)throws RecordStoreException{
+        String prefix=name+"/";
+        SharedPreferences.Editor e=prefs().edit();
+        for(String key:prefs().getAll().keySet())if(key.startsWith(prefix))e.remove(key);
+        for(int i=0;i<records.length;i++)e.putString(prefix+(i+1),Base64.encodeToString(records[i],Base64.NO_WRAP));
+        e.putInt(prefix+"count",records.length);
+        if(!e.commit())throw new RecordStoreException("Atomic save failed");
+    }
     public int addRecord(byte[] b,int offset,int length)throws RecordStoreException{
         int id=prefs().getInt(prefix+"count",0)+1;setRecord(id,b,offset,length);return id;
     }

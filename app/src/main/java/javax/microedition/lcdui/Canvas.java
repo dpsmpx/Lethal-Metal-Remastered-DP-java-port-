@@ -8,6 +8,8 @@ public abstract class Canvas extends Displayable {
     private final Bitmap frame=Bitmap.createBitmap(96,65,Bitmap.Config.ARGB_8888);
     private final Graphics graphics=new Graphics(new android.graphics.Canvas(frame));
     private final InputBuffer keys = new InputBuffer();
+    private volatile long frameCount;
+    public final long getFrameCount(){return frameCount;}
     public int getWidth(){return 96;}
     public int getHeight(){return 65;}
     protected abstract void paint(Graphics g);
@@ -25,6 +27,6 @@ public abstract class Canvas extends Displayable {
         else keyReleased(event.key);
     }
     public void repaint(){}
-    public void serviceRepaints(){synchronized(frame){paint(graphics);}RuntimeBridge.invalidate();}
+    public void serviceRepaints(){synchronized(frame){paint(graphics);frameCount++;}RuntimeBridge.invalidate();}
     public void render(android.graphics.Canvas canvas,RectF dst,Paint paint){synchronized(frame){canvas.drawBitmap(frame,null,dst,paint);}}
 }

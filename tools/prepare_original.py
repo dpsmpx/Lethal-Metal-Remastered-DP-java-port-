@@ -52,6 +52,11 @@ for p in java.rglob("*.java"):
   }
 
   public void setText(String _text)""")
+        s = s.replace("private Thread worker;", """private Thread worker;
+  private volatile int publishedScreen = -1;
+  public int getPublishedScreen() { return publishedScreen; }
+  public boolean hasLoadedPlayer() { return mLevel != null && mLevel.mPlayer != null; }""")
+        s = s.replace("      serviceRepaints();", "      serviceRepaints();\n      publishedScreen = mCurrentScreen;")
         # The first matching line is inside the constructor catch; later ones are commented-out catches.
         s = s.replace("      //e.printStackTrace();", "      e.printStackTrace();", 1)
     if p.name == "CXSprite.java":
@@ -74,5 +79,42 @@ for p in java.rglob("*.java"):
 
 """ + s[end:]
         s = s.replace("if (!mSoundState)", "if (!mSoundState || _index < 0 || _index >= mSounds.size())")
+        s = s.replace("mSounds = new Vector(6);", "mSounds = new Vector(6);\n    mSoundState = OptionsStore.getInstance().loadGameOptions().getSound() != 0;")
+    if p.name == "OptionsStore.java":
+        # Preserve the five original RMS record IDs, but commit them in one transaction.
+        start = s.index("  public void saveGameOptions(")
+        end = s.index("\n  /*", s.index("  public Options loadGameOptions()", start))
+        s = s[:start] + """  public synchronized void saveGameOptions(Options options) {
+    try {
+      RecordStore.replaceRecords(mGameOptionsName, new byte[][] {
+        String.valueOf(options.getX()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+        String.valueOf(options.getY()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+        String.valueOf(options.getLevelNo()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+        String.valueOf(options.getNewLevel()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+        String.valueOf(options.getSound()).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+      });
+    } catch (RecordStoreException e) {
+      throw new IllegalStateException("Cannot save game", e);
+    }
+  }
+
+  public synchronized Options loadGameOptions() {
+    try {
+      RecordStore r = RecordStore.openRecordStore(mGameOptionsName, false);
+      int x = Integer.parseInt(new String(r.getRecord(xId), java.nio.charset.StandardCharsets.UTF_8));
+      int y = Integer.parseInt(new String(r.getRecord(yId), java.nio.charset.StandardCharsets.UTF_8));
+      byte level = Byte.parseByte(new String(r.getRecord(levelNoID), java.nio.charset.StandardCharsets.UTF_8));
+      byte fresh = Byte.parseByte(new String(r.getRecord(isNewLevelID), java.nio.charset.StandardCharsets.UTF_8));
+      byte sound = Byte.parseByte(new String(r.getRecord(isSoundID), java.nio.charset.StandardCharsets.UTF_8));
+      r.closeRecordStore();
+      if (level != 1 || (fresh != 0 && fresh != 1) || (sound != 0 && sound != 1)) throw new NumberFormatException("Invalid checkpoint");
+      return new Options(x,y,level,fresh != 0,sound);
+    } catch (RecordStoreException | NumberFormatException e) {
+      Options defaults = new Options(0,0,(byte)1,true,(byte)0);
+      saveGameOptions(defaults);
+      return defaults;
+    }
+  }
+""" + s[end:]
     p.write_text(s, encoding="utf-8")
 print("Prepared", len(list(java.rglob("*.java"))), "original Java files and", len(list(assets.iterdir())), "assets")

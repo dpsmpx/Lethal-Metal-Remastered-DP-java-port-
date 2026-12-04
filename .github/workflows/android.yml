@@ -12,6 +12,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -38,6 +39,30 @@ jobs:
           java -cp "$RUNNER_TEMP/host-tests" InputBufferTest
           java -cp "$RUNNER_TEMP/host-tests" PixelRasterTest
       - run: gradle --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM for Android runtime QA
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run real Android graphics and gameplay smoke tests
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-boot-timeout: 360
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/run_android_smoke.sh
+      - name: Upload Android QA logs
+        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lethal-metal-runtime-qa
+          path: qa-runtime/
+          if-no-files-found: warn
       - name: Build unsigned release APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: gradle --no-daemon :app:assembleRelease
