@@ -20,6 +20,9 @@ final class SingleKeyInput {
         if(source==null||!source.equals(owner))return;
         sink.send(code,false);clear();
     }
+    void releaseHardwareDevice(int id){
+        if(owner instanceof Long && (int)(((Long)owner).longValue()>>32)==id)release(owner);
+    }
     /** Lifecycle also resets the downstream InputBuffer; never replay held input. */
     void clear(){owner=null;code=0;}
 }

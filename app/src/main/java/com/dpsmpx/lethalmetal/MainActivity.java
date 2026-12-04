@@ -2,6 +2,8 @@ package com.dpsmpx.lethalmetal;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.hardware.input.InputManager;
+import java.util.HashMap;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -16,6 +18,13 @@ public final class MainActivity extends Activity {
     private main.MainMIDlet midlet;
     private final ArrayList<PhoneKey> keys=new ArrayList<>();
     private PhoneKey activeKey;
+    private final HashMap<Integer,AnalogDirection> sticks=new HashMap<>();
+    private InputManager inputManager;
+    private final InputManager.InputDeviceListener deviceListener=new InputManager.InputDeviceListener(){
+        @Override public void onInputDeviceAdded(int id){}
+        @Override public void onInputDeviceChanged(int id){releaseDevice(id);}
+        @Override public void onInputDeviceRemoved(int id){releaseDevice(id);}
+    };
     private int shownScreen=Integer.MIN_VALUE;
     private UseHint shownUseHint=UseHint.NONE;
     private final SingleKeyInput input=new SingleKeyInput(this::send);
@@ -53,6 +62,8 @@ public final class MainActivity extends Activity {
         row3(keypad, "7","ROLL ◀",55, "8","DOWN / CROUCH",56, "9","ROLL ▶",57);
         row3(keypad, "*","",42, "0","USE / LIFT",48, "#","",35);
         setContentView(layout);layout.requestApplyInsets();
+        inputManager=(InputManager)getSystemService(INPUT_SERVICE);
+        if(inputManager!=null)inputManager.registerInputDeviceListener(deviceListener,new android.os.Handler(getMainLooper()));
         if (!(RuntimeBridge.screen instanceof ui.GameScreen) || !((ui.GameScreen)RuntimeBridge.screen).isRunning()) {
             midlet=new main.MainMIDlet();
             try{midlet.launch();}catch(Exception e){throw new IllegalStateException("Original MIDlet failed",e);}
@@ -92,6 +103,7 @@ public final class MainActivity extends Activity {
     private void resetInput(){
         if(keypad!=null)keypad.forgetPointer();
         input.clear();
+        sticks.clear();
         activeKey=null;for(PhoneKey key:keys){key.pointer=-1;key.setPressed(false);}
         Canvas screen=RuntimeBridge.screen;if(screen!=null)screen.resetInput();
     }
@@ -111,6 +123,7 @@ public final class MainActivity extends Activity {
         com.nokia.mid.ui.SpriteRasterCache.evict();
     }
     @Override protected void onDestroy(){
+        if(inputManager!=null)inputManager.unregisterInputDeviceListener(deviceListener);
         if(RuntimeBridge.activity==this){
             if(isFinishing()&&RuntimeBridge.screen instanceof ui.GameScreen){
                 ((ui.GameScreen)RuntimeBridge.screen).shutdown();RuntimeBridge.screen=null;
@@ -135,6 +148,40 @@ public final class MainActivity extends Activity {
             return true;
         }
         if(e.getAction()==KeyEvent.ACTION_UP){input.release(owner);return true;}
+        return true;
+    }
+    private void releaseDevice(int id){
+        AnalogDirection stick=sticks.remove(id);
+        if(stick!=null)input.release(stick);
+        input.releaseHardwareDevice(id);
+    }
+    private static float axis(MotionEvent e,int axis){
+        float value=e.getAxisValue(axis);
+        InputDevice device=e.getDevice();
+        InputDevice.MotionRange range=device==null?null:device.getMotionRange(axis,e.getSource());
+        if(range!=null&&Math.abs(value)<=range.getFlat())return 0;
+        return value;
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        if((e.getSource()&InputDevice.SOURCE_JOYSTICK)!=InputDevice.SOURCE_JOYSTICK
+                ||e.getActionMasked()!=MotionEvent.ACTION_MOVE)
+            return super.dispatchGenericMotionEvent(e);
+        if(!RuntimeBridge.isActive())return true;
+        int id=e.getDeviceId();
+        AnalogDirection stick=sticks.get(id);
+        if(stick==null){stick=new AnalogDirection();sticks.put(id,stick);}
+        int old=stick.key();
+        int next=stick.update(axis(e,MotionEvent.AXIS_X),axis(e,MotionEvent.AXIS_Y),
+                axis(e,MotionEvent.AXIS_HAT_X),axis(e,MotionEvent.AXIS_HAT_Y));
+        // Repeated samples must not steal ownership from a newer button/touch.
+        if(old!=next){
+            if(next==0)input.release(stick);
+            else{
+                if(keypad!=null)keypad.forgetPointer();
+                clearTouchVisual();
+                input.press(stick,next);
+            }
+        }
         return true;
     }
     static int map(int key){

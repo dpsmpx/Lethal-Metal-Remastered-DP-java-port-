@@ -40,6 +40,24 @@ final class RootTouchScenarios {
             check(a.dispatchKeyEvent(e),"mapped hardware event "+code);
         });
     }
+    private static void stick(Instrumentation ins,Activity a,float x,float y,float hatY){
+        ins.runOnMainSync(()->{
+            MotionEvent.PointerProperties prop=new MotionEvent.PointerProperties();
+            prop.id=0;prop.toolType=MotionEvent.TOOL_TYPE_UNKNOWN;
+            MotionEvent.PointerCoords coords=new MotionEvent.PointerCoords();
+            coords.setAxisValue(MotionEvent.AXIS_X,x);coords.setAxisValue(MotionEvent.AXIS_Y,y);
+            coords.setAxisValue(MotionEvent.AXIS_HAT_Y,hatY);
+            long now=SystemClock.uptimeMillis();
+            MotionEvent e=MotionEvent.obtain(now,now,MotionEvent.ACTION_MOVE,1,
+                new MotionEvent.PointerProperties[]{prop},new MotionEvent.PointerCoords[]{coords},
+                0,0,1,1,-1,0,android.view.InputDevice.SOURCE_JOYSTICK,0);
+            try{check(a.dispatchGenericMotionEvent(e),"joystick dispatch");}finally{e.recycle();}
+        });
+    }
+    private static void cursor(GameScreen game,int expected,String name){
+        try{check(((Number)ReferenceObjectScenarios.get(game,"mCurrentMainMenuOption")).intValue()==expected,name);}
+        catch(Exception e){throw new AssertionError(e);}
+    }
     static void run(Instrumentation ins,Activity a,GameScreen game){
         check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"root test starts in main menu");
         long down=SystemClock.uptimeMillis();
@@ -101,6 +119,17 @@ final class RootTouchScenarios {
         try{
             check(((Number)ReferenceObjectScenarios.get(game,"mCurrentMainMenuOption")).intValue()==0,"slide re-entry cursor");
         }catch(Exception e){throw new AssertionError(e);}
-        System.out.println("PASS: root touch, cross-key slide, re-entry, cancel, hardware interruption and menu navigation");
+        stick(ins,a,0,.2f,0);SessionReplay.frames(game,3);cursor(game,0,"drift ignored");
+        stick(ins,a,0,.9f,0);SessionReplay.frames(game,3);cursor(game,1,"analog down");
+        stick(ins,a,0,.8f,0);SessionReplay.frames(game,3);cursor(game,1,"analog hold no repeat");
+        hardware(ins,a,android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.ACTION_DOWN);
+        SessionReplay.frames(game,3);cursor(game,0,"digital overrides stick");
+        stick(ins,a,0,.9f,0);SessionReplay.frames(game,3);cursor(game,0,"unchanged stick cannot steal");
+        stick(ins,a,0,0,0);
+        hardware(ins,a,android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.ACTION_UP);
+        stick(ins,a,0,0,1);SessionReplay.frames(game,3);cursor(game,1,"hat down");
+        stick(ins,a,0,0,-1);SessionReplay.frames(game,3);cursor(game,0,"hat reversal");
+        stick(ins,a,0,0,0);SessionReplay.frames(game,3);
+        System.out.println("PASS: root touch, slide, cancel, digital and analog/hat menu navigation");
     }
 }

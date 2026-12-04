@@ -61,4 +61,4 @@ Test fire directly from walking/running, crouch and roll while moving, and fire 
 
 Tap jump shortly before landing, fire shortly before cooldown ends, and roll shortly before another action finishes. Verify the buffered action starts when available, but expires quickly, is canceled by another command, and never fires after death or an empty-ammo tap.
 
-Verify key labels change between main menu, gameplay, pause and story/help screens without shifting the keypad. If using a keyboard, test WASD, Q/E jump, Z/C roll, F fire, R use and Escape pause. On a digital gamepad check D-pad, A fire, B/Y directional jumps, X use, L1/R1 roll and Start pause. Analog sticks are not mapped yet.
+Verify key labels change between main menu, gameplay, pause and story/help screens without shifting the keypad. If using a keyboard, test WASD, Q/E jump, Z/C roll, F fire, R use and Escape pause. On a digital gamepad check D-pad, A fire, B/Y directional jumps, X use, L1/R1 roll and Start pause. Analog sticks and hat axes now map to the dominant direction. Test drift near center, diagonal stability, reversal, digital button takeover, neutral release, and disconnect while held.
