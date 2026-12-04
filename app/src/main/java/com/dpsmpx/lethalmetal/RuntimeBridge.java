@@ -28,7 +28,7 @@ public final class RuntimeBridge {
     private static final ResourceBytes resources = new ResourceBytes(name -> context.getAssets().open(name));
     private static String assetName(String path){return path.startsWith("/")?path.substring(1):path;}
     private static boolean cached(String name){
-        return name.matches("0[1-4]\\.data")||name.equals("map1.map")||name.equals("tid4.dat16");
+        return name.matches("0[1-4]\\.data")||name.matches("map(?:[1-9]|10)\\.map")||name.equals("tid4.dat16");
     }
     public static InputStream open(String path) {
         String name=assetName(path);

@@ -9,16 +9,22 @@ def modernize(name, s):
     if name == "CLevel.java":
         s = patch(s, "  public CObjPlayer mPlayer = null;", """  public CObjPlayer mPlayer = null;
   private boolean testMode;
-  public void setTestMode(boolean value) { testMode = value; }
-  public boolean isTestMode() { return testMode; }""")
+  private int testLevel = 1, currentLevel = 1;
+  public void setTestMode(boolean value) { testMode = value; testLevel = 1; }
+  public boolean isTestMode() { return testMode; }
+  public int getCurrentLevel() { return currentLevel; }
+  public void advanceTestLevel(int next) {
+    if (testMode && next >= 1 && next <= com.dpsmpx.lethalmetal.Campaign.COUNT) testLevel = next;
+  }""")
         s = patch(s, "boolean lIsNewLevel = options.isNewLevel();", "boolean lIsNewLevel = testMode || options.isNewLevel();")
+        s = patch(s, "lOptionsLevel = 1;", "lOptionsLevel = testMode ? testLevel : lOptionsLevel;\n      currentLevel = lOptionsLevel;")
         # Other actors must not push, damage or carry a flying player.
         s = patch(s, "       lObj.ManageObjCollision(mPlayer);", "       if (!mPlayer.isNoclip()) lObj.ManageObjCollision(mPlayer);")
     if name == "CObjTriggerSave.java":
         s = patch(s, "      // perform save game state", """      if (((CObjPlayer)_obj).isTestMode()) { mTerminated = true; return; }
       // perform save game state""")
     if name == "CObjTriggerEnd.java":
-        s = patch(s, "        OptionsStore.getInstance().saveGameOptions(options);", "        if (!((CObjPlayer)_obj).isTestMode()) OptionsStore.getInstance().saveGameOptions(options);")
+        s = patch(s, "        OptionsStore.getInstance().saveGameOptions(options);", "        if (!((CObjPlayer)_obj).isTestMode()) OptionsStore.getInstance().saveGameOptions(options);\n        else ((CObjPlayer)_obj).mLevel.advanceTestLevel(mNextLevel);")
     if name == "CObjBase.java":
         s = patch(s, "  public final void SetHP(int _v)\n  {", """  public final void SetHP(int _v)
   {
@@ -29,11 +35,14 @@ def modernize(name, s):
         s = patch(s, "  boolean mCanPushButton;", """  boolean mCanPushButton;
   private boolean mUseHeld;
   private boolean noclip, flightLeft;
+  private int testHoldKey;
+  private long testHoldStart;
+  private static final long NOCLIP_HOLD_NS = 300_000_000L;
   public final boolean isTestMode() { return mLevel != null && mLevel.isTestMode(); }
   public final boolean isNoclip() { return noclip; }
 
   // Free movement only while the original directional key is down.
-  private boolean testFlight(int key) {
+  private boolean testFlight(int key, long now) {
     if (!isTestMode()) return false;
     int dx = key == 16 ? -3 : key == 32 ? 3 : 0;
     int dy = key == 4096 ? -3 : key == 512 ? 3 : 0;
@@ -41,6 +50,15 @@ def modernize(name, s):
       endTestFlight();
       return false;
     }
+    // A fresh direction is a regular game action for the first 300 ms.
+    // Releasing/repressing or changing direction resets the hold timer.
+    if (testHoldKey != key) {
+      endTestFlight();
+      testHoldKey = key;
+      testHoldStart = now;
+      return false;
+    }
+    if (now - testHoldStart < NOCLIP_HOLD_NS) return false;
     if (!noclip) flightLeft = Does(A_STOP_LEFT) || Does(A_MOVE_LEFT) || Does(A_RUN_LEFT) || Does(A_FALL_LEFT);
     if (dx != 0) flightLeft = dx < 0;
     int stand = flightLeft ? A_STOP_LEFT : A_STOP_RIGHT;
@@ -57,6 +75,8 @@ def modernize(name, s):
     return true;
   }
   public final void endTestFlight() {
+    testHoldKey = 0;
+    testHoldStart = 0;
     if (!noclip) return;
     noclip = false;
     startGroundAction(flightLeft ? A_FALL_LEFT : A_FALL_RIGHT);
@@ -180,12 +200,16 @@ def modernize(name, s):
   }
 
   public final void ComputeResponsiveAction(int key) {
+    ComputeResponsiveAction(key, System.nanoTime());
+  }
+  // Deterministic clock injection for isolated engine fixtures.
+  final void ComputeResponsiveAction(int key, long now) {
     if (!responsiveCombatReady) {
       responsiveCombatReady = true;
       // A new player has not fired yet: no initial artificial reload delay.
       mTimeReload = mTimeReloadMax;
     }
-    if (testFlight(key)) return;
+    if (testFlight(key, now)) return;
     if (responsiveDraw && !isDrawingWeapon()) {
       responsiveDraw = false;
       mDirectFire = false;
@@ -314,9 +338,11 @@ def modernize(name, s):
         s = patch(s, "case 0: // new game - start from the first level", "case 0: // new game - start from the first level\n              mLevel.setTestMode(false);")
         s = patch(s, "      case GS_MAIN_MENU:\n        if (lOldScreen == GS_LOADING)", "      case GS_MAIN_MENU:\n        if (mLevel != null) mLevel.setTestMode(false);\n        if (lOldScreen == GS_LOADING)")
         s = patch(s, "  private volatile int publishedScreen = -1;", """  private volatile boolean publishedTestMode;
+  private volatile int publishedLevel = 1;
+  public int getPublishedLevel() { return publishedLevel; }
   public boolean isPublishedTestMode() { return publishedTestMode; }
   private volatile int publishedScreen = -1;""")
-        s = patch(s, "      publishedScreen = mCurrentScreen;", "      publishedTestMode = mLevel != null && mLevel.isTestMode();\n      publishedScreen = mCurrentScreen;")
+        s = patch(s, "      publishedScreen = mCurrentScreen;", "      publishedTestMode = mLevel != null && mLevel.isTestMode();\n      if (mLevel != null) publishedLevel = mLevel.getCurrentLevel();\n      publishedScreen = mCurrentScreen;")
         s = patch(s, 'worker = new Thread(this, "LethalMetal-17Hz")', 'worker = new Thread(this, "LethalMetal-30Hz")')
         s = patch(s, "  private Thread worker;", """  private Thread worker;
   private final com.dpsmpx.lethalmetal.ActionBuffer bufferedAction =
@@ -333,7 +359,10 @@ def modernize(name, s):
         # Release+press of the same key may arrive within one dispatch batch.
         # Explicit release edges must reset the USE latch and action-buffer edge.
         s = patch(s, "    _keyCurrent &= ~getKeyMask(keyCode);", """    bufferedAction.released(getKeyMask(keyCode));
-    if (keyCode == 48 && mLevel != null && mLevel.mPlayer != null) mLevel.mPlayer.clearUseLatch();
+    if (mLevel != null && mLevel.mPlayer != null) {
+      if (keyCode == 48) mLevel.mPlayer.clearUseLatch();
+      if (keyCode == 50 || keyCode == 52 || keyCode == 54 || keyCode == 56) mLevel.mPlayer.endTestFlight();
+    }
     _keyCurrent &= ~getKeyMask(keyCode);""")
         s = patch(s, "  private volatile int publishedScreen = -1;", """  private volatile int publishedScreen = -1;
   private volatile com.dpsmpx.lethalmetal.UseHint publishedUseHint = com.dpsmpx.lethalmetal.UseHint.NONE;

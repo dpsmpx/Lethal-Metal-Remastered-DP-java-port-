@@ -68,11 +68,12 @@ final class StoryScenarios {
         awaitScreen(game,GameScreen.GS_GAME);
         fireTrigger(game,CObjTriggerEnd.class);
         awaitScreen(game,GameScreen.GS_ENDLEVEL);
-        check(OptionsStore.getInstance().loadGameOptions().isNewLevel(),"end trigger resets checkpoint");
+        check(OptionsStore.getInstance().loadGameOptions().isNewLevel()
+            &&OptionsStore.getInstance().loadGameOptions().getLevelNo()==2,"end trigger advances campaign");
         SystemClock.sleep(500);tap(ins,activity,53);
         awaitScreen(game,GameScreen.GS_GAME);
-        check(game.hasLoadedPlayer(),"next level initialized");
-        // Preserve the original single-map loop; confirm death/retry through the real screen.
+        check(game.hasLoadedPlayer()&&game.getPublishedLevel()==2,"next level initialized");
+        // Confirm death/retry loads the current campaign level, not map 1.
         freeze(game);
         try{
             CLevel level=(CLevel)field(game,GameScreen.class,"mLevel");
@@ -81,7 +82,7 @@ final class StoryScenarios {
         awaitScreen(game,GameScreen.GS_ENDGAME_DEATH);
         SystemClock.sleep(500);tap(ins,activity,53);
         awaitScreen(game,GameScreen.GS_GAME);
-        check(game.hasLoadedPlayer(),"retry initialized player");
+        check(game.hasLoadedPlayer()&&game.getPublishedLevel()==2,"retry initialized current level");
         System.out.println("PASS: original story trigger, auto-dismiss, end level, checkpoint reset, death/retry");
     }
 }

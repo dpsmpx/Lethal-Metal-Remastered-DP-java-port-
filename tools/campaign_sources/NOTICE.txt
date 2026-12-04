@@ -1,0 +1,9 @@
+Campaign adapted from Pixel Hop Twins by stm1978.
+https://github.com/stm1978/retro-platformer
+Pinned commit 9835295888c7cb8afa795ca2a31707a65167c2ea
+Source layouts: levels/level1.json (Crystal Caverns), levels/level2.json (Skyward Peaks).
+Upstream README explicitly dedicates original levels to CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+The two original JSON files are retained here for provenance and reproducible generation.
+Only layout data is reused; no donor code, graphics, sounds, characters or branding.
+Nine adapted stages use original Lethal Metal tile/object formats; original game assets retain their existing license and authorship.
+DP port level adaptation generator: GPL-3.0, as port code.

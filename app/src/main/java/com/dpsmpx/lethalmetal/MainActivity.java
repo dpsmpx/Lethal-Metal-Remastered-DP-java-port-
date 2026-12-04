@@ -388,10 +388,10 @@ public final class MainActivity extends Activity {
                 else if(key.code==53)hint="FIRE";
                 else if(key.code==-7)hint="PAUSE";
                 if(shownTestMode){
-                    if(key.code==50)hint="FLY UP";
-                    if(key.code==52)hint="FLY LEFT";
-                    if(key.code==54)hint="FLY RIGHT";
-                    if(key.code==56)hint="FLY DOWN";
+                    if(key.code==50)hint="HOLD: FLY UP";
+                    if(key.code==52)hint="HOLD: FLY LEFT";
+                    if(key.code==54)hint="HOLD: FLY RIGHT";
+                    if(key.code==56)hint="HOLD: FLY DOWN";
                 }
             }else{
                 hint="";
@@ -425,9 +425,9 @@ public final class MainActivity extends Activity {
                 int next=game.getPublishedScreen();
                 UseHint hint=game.getPublishedUseHint();
                 boolean test=game.isPublishedTestMode();
-                if(test&&next==ui.GameScreen.GS_GAME){
-                    p.setColor(0xffe6c46a);p.setTextSize(dp(11));p.setTypeface(Typeface.DEFAULT_BOLD);
-                    c.drawText("TEST",dst.left+dp(4),dst.bottom-dp(4),p);
+                if(next==ui.GameScreen.GS_GAME){
+                    p.setColor(test?0xffe6c46a:0xffb1d5b5);p.setTextSize(dp(11));p.setTypeface(Typeface.DEFAULT_BOLD);
+                    c.drawText((test?"TEST  ":"")+"L "+game.getPublishedLevel()+"/"+Campaign.COUNT,dst.left+dp(4),dst.bottom-dp(4),p);
                     p.setColor(Color.WHITE);
                 }
                 if(next!=shownScreen||hint!=shownUseHint||test!=shownTestMode){

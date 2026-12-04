@@ -68,3 +68,6 @@ Use 5 beside the original terminal, then board the called lift; departure is aut
 
 ## Tester mode
 Select TEST under NEW GAME. Hold 2/4/6/8 to fly up/left/right/down, release to restore gravity/collisions. Fire repeatedly and take damage; health/ammo remain full. Exit via pause main menu and Continue; verify normal save remains intact and normal physics/damage return. Do not automate traversal.
+
+## 0.3.0-dev campaign manual QA
+Confirm all ten levels have distinct playable geometry and normal transitions, checkpoints persist the current level across process restart, Continue/retry restores the correct level, and the final exit shows victory. In TEST, short direction taps perform their ordinary action, a continuous 300 ms hold activates noclip; release/new press restores normal physics and resets timer. Test level transitions are independent of normal save. Test ladders, recoverable pits, elevated routes, optional terminals/lifts, enemy balance, ammo and health. No automated playthrough.

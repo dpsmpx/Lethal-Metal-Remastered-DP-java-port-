@@ -7,8 +7,8 @@ android {
         minSdk 23
         targetSdk 35
         testInstrumentationRunner 'com.dpsmpx.lethalmetal.GraphicsInstrumentation'
-        versionCode 4
-        versionName '0.2.2'
+        versionCode 5
+        versionName '0.3.0-dev'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/original/java')
@@ -22,6 +22,8 @@ tasks.register('prepareOriginal', Exec) {
     inputs.file rootProject.file('tools/prepare_original.py')
     inputs.file rootProject.file('tools/modernize_gameplay.py')
     inputs.file rootProject.file('tools/generate_audio.py')
+    inputs.file rootProject.file('tools/generate_campaign.py')
+    inputs.dir rootProject.file('tools/campaign_sources')
     outputs.dir layout.buildDirectory.dir('generated/original')
 }
 tasks.named('preBuild').configure { dependsOn 'prepareOriginal' }

@@ -3,6 +3,7 @@
 import pathlib, shutil, subprocess, sys, re, hashlib, json
 from modernize_gameplay import modernize
 from generate_audio import generate_audio
+from generate_campaign import generate_campaign
 root = pathlib.Path(__file__).resolve().parents[1]
 src = root / ".upstream"
 revision = "e0483c7ef81c8a95fff1822264e0d335c79ab365"
@@ -36,6 +37,7 @@ for name in ("LICENSE-GPL3", "LICENSE-CC-BY-NC-SA.txt", "README.md"):
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.mid", assets / "theme1.mid")
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.wav", assets / "theme1.wav")
 generate_audio(assets)
+generate_campaign(assets)
 removed_gc = 0
 for p in java.rglob("*.java"):
     s = p.read_bytes().decode("latin-1")
@@ -289,8 +291,8 @@ for p in java.rglob("*.java"):
       // Missing or damaged store is repaired below.
     }
     boolean validSound = sound == 0 || sound == 1;
-    boolean validCheckpoint = level == 1 && (fresh == 0 || fresh == 1)
-        && x >= 0 && x < 400 && y >= 0 && y < 400;
+    boolean validCheckpoint = (fresh == 0 || fresh == 1)
+        && com.dpsmpx.lethalmetal.Campaign.validCheckpoint(level,x,y);
     Options result = validCheckpoint
         ? new Options(x,y,(byte)level,fresh != 0,(byte)(validSound ? sound : 0))
         : new Options(0,0,(byte)1,true,(byte)(validSound ? sound : 0));

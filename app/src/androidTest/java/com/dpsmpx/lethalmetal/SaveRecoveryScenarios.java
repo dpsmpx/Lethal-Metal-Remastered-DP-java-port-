@@ -28,7 +28,10 @@ final class SaveRecoveryScenarios {
             check(!actual.isNewLevel()&&actual.getX()==298&&actual.getY()==129&&actual.getSound()==1,"valid checkpoint unchanged");
             raw("400","129","1","0","1");fresh(store.loadGameOptions(),1);
             raw("298","-1","1","0","1");fresh(store.loadGameOptions(),1);
-            raw("298","129","2","0","1");fresh(store.loadGameOptions(),1);
+            raw("298","129","11","0","1");fresh(store.loadGameOptions(),1);
+            raw("400","129","2","0","1");
+            actual=store.loadGameOptions();
+            check(actual.getLevelNo()==2&&actual.getX()==400&&!actual.isNewLevel(),"larger campaign map checkpoint accepted");
             raw("298","129","1","9","1");fresh(store.loadGameOptions(),1);
             raw("298","129","1","0","not-a-number");
             actual=store.loadGameOptions();

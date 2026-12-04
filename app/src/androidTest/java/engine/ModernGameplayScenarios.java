@@ -230,21 +230,90 @@ public final class ModernGameplayScenarios {
         check(after.getX()==298&&after.getY()==129&&!after.isNewLevel(),"Test checkpoint does not overwrite save");
         check(p.isTestMode(),"test session flag");
         p.SetHP(-100);check(p.GetHP()==3&&!p.GetTerminated(),"infinite health");
-        int x=p.GetMidX(),y=p.GetMidY();
-        p.ComputeResponsiveAction(32);check(p.isNoclip()&&p.GetMidX()==x+3,"noclip right");
+        p.mCollisionCount=1;
+        p.ComputeResponsiveAction(32,0);
+        check(!p.isNoclip()&&p.Does(CObjPlayer.A_MOVE_RIGHT),"short right is normal movement");
+        p.ComputeResponsiveAction(32,299_000_000L);
+        check(!p.isNoclip(),"under 300 ms is normal");
+        int x=p.GetMidX();
+        p.ComputeResponsiveAction(32,300_000_000L);
+        check(p.isNoclip()&&Math.abs(p.GetMidX()-x-3)<=1,"held right activates at 300 ms");
         int px=p.GetMidX(),py=p.GetMidY();
         p.Update();p.ManageTileCollision();p.EndCollision();
         check(p.GetMidX()==px&&p.GetMidY()==py,"noclip suppresses physics while held");
-        p.ComputeResponsiveAction(16);check(p.GetMidX()==x,"noclip left");
-        p.ComputeResponsiveAction(4096);check(p.GetMidY()==y-3,"noclip up");
-        p.ComputeResponsiveAction(512);check(p.GetMidY()==y,"noclip down");
-        p.ComputeResponsiveAction(0);check(!p.isNoclip(),"release restores physics");
+        p.ComputeResponsiveAction(32,333_000_000L);
+        check(p.GetMidX()==px+3,"continued held movement");
+        p.ComputeResponsiveAction(0,350_000_000L);
+        check(!p.isNoclip(),"release restores physics");
         check(p.Does(CObjPlayer.A_FALL_LEFT)||p.Does(CObjPlayer.A_FALL_RIGHT),"release restores falling state");
+        int[][] directions={{16,-3,0},{4096,0,-3},{512,0,3}};
+        long now=1_000_000_000L;
+        for(int[] d:directions){
+            feet(p,80,350);p.mCollisionCount=1;
+            p.ComputeResponsiveAction(d[0],now);
+            check(!p.isNoclip(),"fresh direction not noclip");
+            p.ComputeResponsiveAction(d[0],now+299_000_000L);
+            check(!p.isNoclip(),"each direction has its own delay");
+            int cx=p.GetMidX(),cy=p.GetMidY();
+            p.ComputeResponsiveAction(d[0],now+300_000_000L);
+            check(p.isNoclip(),"held direction activated "+d[0]);
+            check(Math.abs(p.GetMidX()-cx-d[1])<=1,"noclip horizontal delta "+d[0]);
+            // Sprite height can change when entering standing flight pose.
+            check(Math.abs(p.GetMidY()-cy-d[2])<=8,"noclip vertical delta "+d[0]);
+            int fx=p.GetMidX(),fy=p.GetMidY();
+            p.ComputeResponsiveAction(d[0],now+333_000_000L);
+            check(p.GetMidX()==fx+d[1]&&p.GetMidY()==fy+d[2],"steady flight direction "+d[0]);
+            p.endTestFlight(); // explicit release edge, including same-tick repress
+            p.ComputeResponsiveAction(d[0],now+340_000_000L);
+            check(!p.isNoclip(),"release/repress resets hold");
+            p.ComputeResponsiveAction(0,now+350_000_000L);
+            now+=1_000_000_000L;
+        }
         feet(p,80,350);p.mCollisionCount=1;p.mTimeReload=p.mTimeReloadMax;
         p.ComputeResponsiveAction(256);
         for(int i=0;i<120&&p.Does(CObjPlayer.A_DRAW_WEAPON_RIGHT);i++)p.Update();
         check(p.Does(CObjPlayer.A_FIRE_RIGHT)&&p.mAmmo==5,"infinite ammo on completed shot");
         l.setTestMode(false);p.SetHP(2);check(p.GetHP()==2,"normal damage restored");
+    }
+    private static void campaign(PrintWriter out){
+        OptionsStore store=OptionsStore.getInstance();
+        CLevel l=new CLevel(96,65);
+        javax.microedition.lcdui.Image frame=javax.microedition.lcdui.Image.createImage(96,65);
+        for(int number=1;number<=com.dpsmpx.lethalmetal.Campaign.COUNT;number++){
+            store.saveGameOptions(new Options(0,0,(byte)number,true,(byte)0));
+            l.ReadMap();
+            check(l.getCurrentLevel()==number&&l.mPlayer!=null,"native level load "+number);
+            int spawn=0,exit=0,save=0,hp=0,ammo=0,enemies=0;
+            CObjTriggerEnd finish=null;
+            for(Object object:l.mObjectManager.mObjects){
+                if(object instanceof CObjPlayer)spawn++;
+                if(object instanceof CObjTriggerEnd){exit++;finish=(CObjTriggerEnd)object;}
+                if(object instanceof CObjTriggerSave)save++;
+                if(object instanceof CObjPowerUp){
+                    if(((CObjPowerUp)object).GetType()==CObjPowerUp.POWER_HEALTH)hp++;
+                    if(((CObjPowerUp)object).GetType()==CObjPowerUp.POWER_AMMO)ammo++;
+                }
+                if(object instanceof CObjAIShooter||object instanceof CObjAISlasher)enemies++;
+            }
+            check(spawn==1&&exit==1&&save==1&&hp>0&&ammo>0&&enemies>0,"complete object roster "+number);
+            check(finish.mNextLevel==(number<10?number+1:127),"next link "+number);
+            int width=l.mEnvManager.GetWidth(),height=l.mEnvManager.GetHeight();
+            check(com.dpsmpx.lethalmetal.Campaign.validCheckpoint(number,width*16-1,height*16-1),"per-level save bounds "+number);
+            check(!com.dpsmpx.lethalmetal.Campaign.validCheckpoint(number,width*16,0),"reject out of bounds "+number);
+            // Load and render one actual local tick at spawn, not a playthrough.
+            l.Paint(frame.getGraphics());
+            check(l.mPlayer.GetHP()>0,"spawn survives one actual tick "+number);
+            out.println("campaign_map_"+number+"=pass,width="+width+",height="+height+",objects="+l.mObjectManager.GetCount());
+        }
+        check(!com.dpsmpx.lethalmetal.Campaign.validCheckpoint(11,0,0),"reject invalid level");
+        store.saveGameOptions(new Options(298,129,(byte)1,false,(byte)0));
+        l.setTestMode(true);l.advanceTestLevel(4);l.ReadMap();
+        check(l.getCurrentLevel()==4&&l.mPlayer.isTestMode(),"test mode advances independently");
+        Options after=store.loadGameOptions();
+        check(after.getLevelNo()==1&&after.getX()==298&&after.getY()==129&&!after.isNewLevel(),"test mode leaves normal progress");
+        l.setTestMode(false);l.ReadMap();
+        check(l.getCurrentLevel()==1&&!l.mPlayer.isTestMode(),"normal checkpoint restored");
+        l.Clean();
     }
     public static void run()throws Exception{
         Options saved=OptionsStore.getInstance().loadGameOptions();
@@ -312,7 +381,8 @@ public final class ModernGameplayScenarios {
             out.println("buffered_reload_landing_and_roll=pass");
             out.println("contextual_use_and_release_repress=pass");
             testerMode();
-            out.println("tester_mode_local_flight_health_ammo=pass");
+            out.println("tester_mode_300ms_flight_health_ammo=pass");
+            campaign(out);
             out.println("result=pass");check(!out.checkError(),"modern QA report");
         }finally{OptionsStore.getInstance().saveGameOptions(saved);}
     }
