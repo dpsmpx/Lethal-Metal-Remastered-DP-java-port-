@@ -295,7 +295,7 @@ public final class ModernGameplayScenarios {
                 }
                 if(object instanceof CObjAIShooter||object instanceof CObjAISlasher)enemies++;
             }
-            check(spawn==1&&exit==1&&save==1&&hp>0&&ammo>0&&enemies>0,"complete object roster "+number);
+            check(spawn==1&&exit==1&&save==1&&hp>0&&ammo>0&&enemies>0,"complete object roster "+number+" spawn="+spawn+" exit="+exit+" save="+save+" health="+hp+" ammo="+ammo+" enemies="+enemies);
             check(finish.mNextLevel==(number<10?number+1:127),"next link "+number);
             int width=l.mEnvManager.GetWidth(),height=l.mEnvManager.GetHeight();
             check(com.dpsmpx.lethalmetal.Campaign.validCheckpoint(number,width*16-1,height*16-1),"per-level save bounds "+number);

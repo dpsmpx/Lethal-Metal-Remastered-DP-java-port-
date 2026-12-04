@@ -18,7 +18,7 @@ tiles = (root / "tid4.dat16").read_bytes()
 w, h = data[:2]
 flags = dict(zip(tiles[1:1+tiles[0]*2:2], tiles[2:1+tiles[0]*2:2]))
 grid = [[flags.get(data[2+x*h+y], 0) for x in range(w)] for y in range(h)]
-names = {0:"spawn",1:"health",4:"ammo",5:"shooter",6:"slasher",7:"finish",8:"checkpoint",9:"text",10:"terminal",11:"lift",15:"mine"}
+names = {0:"spawn",1:"health",4:"mine",5:"shooter",6:"slasher",7:"finish",8:"checkpoint",9:"text",10:"terminal",11:"lift",15:"ammo"}
 lengths = {0:5,1:1,4:1,5:8,6:7,7:1,8:0,10:1,11:3,15:1}
 offset = 2+w*h
 count = data[offset]
@@ -65,7 +65,7 @@ for y,row in enumerate(grid):
                 svg.append(f'<path d="M{px+x1} {py+y1} L{px+x2} {py+y2}" stroke="#b0b8c0" stroke-width="1"/>')
         if flag&16:
             svg.append(f'<path d="M{px+5} {py}v16 M{px+11} {py}v16 M{px+5} {py+4}h6 M{px+5} {py+12}h6" stroke="#e0b36b" fill="none"/>')
-colors={0:"#6ee7a0",7:"#ffd166",8:"#62d9e8",10:"#d2a9fa",11:"#d2a9fa",5:"#ff7777",6:"#ff7777",15:"#ff7777"}
+colors={0:"#6ee7a0",7:"#ffd166",8:"#62d9e8",10:"#d2a9fa",11:"#d2a9fa",5:"#ff7777",6:"#ff7777",4:"#ff7777"}
 for obj in objects:
     x,y=obj["x"],obj["y"]
     label=obj["name"]

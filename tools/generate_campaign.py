@@ -33,7 +33,20 @@ RECIPES = [
     ("Command Nexus", [(1,0,22),(2,1,21),(1,2,19),(2,3,18),(1,3,20),(2,2,21),(1,4,20)],
      ["step","ladder","bridge","dip","ledge","ladder"], [1,2,4,5]),
 ]
-PARAMS = {0:5,1:1,4:1,5:8,6:7,7:1,8:0,10:1,11:3,15:1}
+# Native CLevel object IDs. These are not CObjPowerUp.POWER_* values.
+PLAYER, HEALTH, MINE, SHOOTER, SLASHER, FINISH, CHECKPOINT, TEXT, TERMINAL, LIFT, AMMO = 0,1,4,5,6,7,8,9,10,11,15
+PARAMS = {PLAYER:5,HEALTH:1,MINE:1,SHOOTER:8,SLASHER:7,FINISH:1,CHECKPOINT:0,TERMINAL:1,LIFT:3,AMMO:1}
+
+def verify_native_ids(upstream):
+    import re
+    source = (upstream / "src/java/Nokia3510i_ref/engine/CLevel.java").read_text(encoding="latin-1")
+    actual = {name:int(value) for name,value in re.findall(r"static final byte (\w+)\s*=\s*(\d+);",source)}
+    expected = {"PLAYER_ITEM":PLAYER,"HEALTH_ITEM":HEALTH,"MINE_ITEM":MINE,
+                "SHOOTER_ITEM":SHOOTER,"SLASHER_ITEM":SLASHER,"TRIGGER_ENDLEVEL":FINISH,
+                "TRIGGER_SAVEGAME":CHECKPOINT,"TRIGGER_TEXT":TEXT,"BUTTON_ITEM":TERMINAL,
+                "ELEVATOR_ITEM":LIFT,"AMMO_ITEM":AMMO}
+    assert all(actual.get(name)==value for name,value in expected.items()), (actual,expected)
+    print("PASS campaign native object IDs match CLevel.java")
 
 def runs(row, value):
     out=[]
@@ -184,7 +197,7 @@ def make_level(number,recipe,donors,assets):
         top=y-4
         platform(a+1,b-1,top)
         ladder(a+1,top,y)
-        add(4,(b-2)*16+3,top*16-10,[2])
+        add(AMMO,(b-2)*16+3,top*16-10,[2])
 
     # Player MUST precede enemies and pickups in native map object order.
     # Reorder after geometry generation. Stand on a real floor with full height.
@@ -214,12 +227,12 @@ def make_level(number,recipe,donors,assets):
                 add(5,xx*16,y*16-35,[0,2 if number<7 else 3,1,25,90,1 if number<8 else 2,0,3])
         # Native pickups placed on reliable floor, away from immediate enemy.
         if i>0:
-            add(4,a*16+3,y*16-10,[3])
+            add(AMMO,a*16+3,y*16-10,[3])
         if i==mid or i==len(spans)-2:
             add(1,(b-2)*16+3,y*16-10,[2])
         if number>=5 and i not in (0,mid,len(spans)-1) and (i+number)%2==0:
             # One-point mine, not instant death; optional elevated bypass.
-            add(15,(b-1)*16+4,y*16-5,[1])
+            add(MINE,(b-1)*16+4,y*16-5,[1])
     # The source maps contain bonus islands; later adaptations also have
     # terminal-operated bonus lifts, with a ladder fallback at the catwalk.
     if number in (5,8,10):
@@ -255,7 +268,11 @@ def validate_campaign(assets):
         obj=objects(data)
         counts=Counter(t for t,x,y,p in obj)
         assert counts[0]==counts[7]==counts[8]==1
-        assert counts[1]>=1 and counts[4]>=1 and counts[5]+counts[6]>=1
+        assert counts[HEALTH]>=1 and counts[AMMO]>=1 and counts[SHOOTER]+counts[SLASHER]>=1
+        if number>1:
+            assert counts[AMMO]>=3, (number, "insufficient native ammunition",counts)
+            assert all(1<=p[0]<=5 for t,x,y,p in obj if t==AMMO)
+            assert all(p[0]==1 for t,x,y,p in obj if t==MINE), (number,"invalid mine damage")
         assert all(0<=x<w*16 and 0<=y<h*16 for t,x,y,p in obj)
         assert next(p[0] for t,x,y,p in obj if t==7)==(number+1 if number<COUNT else 127)
         assert sorted(p[0] for t,x,y,p in obj if t==10)==sorted(p[0] for t,x,y,p in obj if t==11)
@@ -268,8 +285,9 @@ def validate_campaign(assets):
                     assert geometry[(x//16)*h+bottom//16] in (67,91,59,51)
         print(f"PASS campaign map{number}: {w}x{h}, {len(obj)} objects, next={number+1 if number<COUNT else 127}")
 
-def generate_campaign(assets):
+def generate_campaign(assets, upstream):
     assets=Path(assets)
+    verify_native_ids(Path(upstream))
     source_dir=Path(__file__).resolve().parent/"campaign_sources"
     donors={i:json.loads((source_dir/f"level{i}.json").read_text(encoding="utf-8")) for i in (1,2)}
     original_link(assets/"map1.map")

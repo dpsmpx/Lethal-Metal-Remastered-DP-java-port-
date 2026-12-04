@@ -37,7 +37,7 @@ for name in ("LICENSE-GPL3", "LICENSE-CC-BY-NC-SA.txt", "README.md"):
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.mid", assets / "theme1.mid")
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.wav", assets / "theme1.wav")
 generate_audio(assets)
-generate_campaign(assets)
+generate_campaign(assets, src)
 removed_gc = 0
 for p in java.rglob("*.java"):
     s = p.read_bytes().decode("latin-1")
