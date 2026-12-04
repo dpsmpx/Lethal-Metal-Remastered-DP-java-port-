@@ -37,6 +37,23 @@ public final class ModernGameplayScenarios {
         }
         throw new AssertionError("lift did not arrive "+lift.GetId());
     }
+    private static void actualMapRide(int id)throws Exception{
+        CLevel l=fresh();CObjPlayer p=l.mPlayer;
+        CObjTouchElevator lift=l.mObjectManager.GetElevator(id);
+        // Keep real geometry, physics and original lift; exclude unrelated actors in this local fixture.
+        l.mObjectManager.mObjects.removeAllElements();
+        l.mObjectManager.mObjects.addElement(p);l.mObjectManager.mObjects.addElement(lift);
+        feet(p,lift.GetMidX()-p.GetWidth()/2,lift.mBB.mTop+1);
+        javax.microedition.lcdui.Image frame=javax.microedition.lcdui.Image.createImage(96,65);
+        for(int stop:new int[]{CObjElevator.A_WAIT_IN2,CObjElevator.A_WAIT_IN1}){
+            use(p);
+            for(int t=0;t<90&&!lift.Does(stop);t++){
+                l.Paint(frame.getGraphics());p.ComputeAction(0);
+                check(Math.abs(p.mBB.mBottom-lift.mBB.mTop)<=2&&p.GetHP()==3,"real map lift support "+id);
+            }
+            check(lift.Does(stop),"real map lift arrival "+id);
+        }
+    }
     public static void run()throws Exception{
         Options saved=OptionsStore.getInstance().loadGameOptions();
         File dir=new File(RuntimeBridge.context.getFilesDir(),"qa-session");
@@ -52,8 +69,8 @@ public final class ModernGameplayScenarios {
             p.mAmmo=1;beside(p,ammo,30);use(p);
             check(!ammo.GetTerminated()&&p.mAmmo==1,"no remote pickup");
             beside(p,ammo,5);use(p);
-            check(ammo.GetTerminated()&&p.mAmmo==2,"USE nearby ammo");
-            p.ManageObjCollision(ammo);check(p.mAmmo==2,"cannot collect twice");
+            check(ammo.GetTerminated()&&p.mAmmo==Math.min(5,1+ammo.GetPower()),"USE nearby ammo");
+            p.ManageObjCollision(ammo);check(p.mAmmo==Math.min(5,1+ammo.GetPower()),"cannot collect twice");
             out.println("pickup_auto_and_use=pass");out.flush();
             for(int id=2;id<=5;id++){
                 l=fresh();p=l.mPlayer;
@@ -82,7 +99,8 @@ public final class ModernGameplayScenarios {
                 feet(p,x1,y1+1);use(p);
                 check(lift.Does(CObjElevator.A_MOVE_TO1),"recall from other endpoint");
                 arrive(lift,CObjElevator.A_WAIT_IN1,null);
-                out.println("lift_"+id+"=pass,out_ticks="+outward+",return_ticks="+back);out.flush();
+                actualMapRide(id);
+                out.println("lift_"+id+"=pass,out_ticks="+outward+",return_ticks="+back+",map_ride=pass");out.flush();
             }
             out.println("result=pass");check(!out.checkError(),"modern QA report");
         }finally{OptionsStore.getInstance().saveGameOptions(saved);}

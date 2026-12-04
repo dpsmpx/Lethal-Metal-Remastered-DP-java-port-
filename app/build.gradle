@@ -7,8 +7,8 @@ android {
         minSdk 23
         targetSdk 35
         testInstrumentationRunner 'com.dpsmpx.lethalmetal.GraphicsInstrumentation'
-        versionCode 1
-        versionName '0.1.0-dev'
+        versionCode 2
+        versionName '0.2.0-dev'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/original/java')

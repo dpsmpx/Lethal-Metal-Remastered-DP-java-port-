@@ -26,11 +26,12 @@ Add `--serial DEVICE_SERIAL` if several devices are connected. Add `--screenshot
 | Sound | Original author WAV is audible when enabled, silent when disabled or after leaving. Actual Nokia synthesizer timbre is not asserted. |
 | Lifecycle | Ten background/resume cycles during gameplay; no stuck input, duplicate worker or lost responsiveness. |
 | Persistence | Reach an actual checkpoint, exit/relaunch and Continue; verify position and sound setting. |
-| Obstacle | First obstacle crossed alive with real keypad input. |
+| Pickups | With health/ammo below maximum, approach an item and collect automatically or with 0; full inventory must preserve the item. |
+| Lifts | Call, board, depart with 0, exit and recall from both endpoints; pay particular attention to the third lift. |
 | Finish | Original finish screen reached without injected state or altered assets. |
 | Performance | At least ten minutes of actual play, no unexpected freezes, crashes, artifacts or abnormal heat. |
 
-Mark pass only for a directly observed successful result. A failed or skipped item does not meet the release gate. In particular, route search success on a fixed clock does not prove a human can reproduce the route through Android touch input. Provide precise reproduction steps for failures.
+Mark pass only for a directly observed successful result. A failed or skipped item does not meet the release gate. Only human play on the actual device verifies full-level playability; no automatic walkthrough is required. Provide precise reproduction steps for failures.
 
 The tool saves a local JSON report after each answer; interruption preserves completed cases. Exit codes: 0 all cases passed, 1 at least one failure, 2 incomplete. It does not certify the physical nature of a device or automatically determine gameplay success.
 

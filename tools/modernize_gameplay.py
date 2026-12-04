@@ -9,6 +9,7 @@ def modernize(name, s):
     if name == "CObjPlayer.java":
         s = patch(s, "  boolean mCanPushButton;", """  boolean mCanPushButton;
   private boolean mUseHeld;
+  public final void clearUseLatch() { mUseHeld = false; }
 
   private boolean near(CBox b, int margin) {
     return mBB.mRight + margin >= b.mLeft && mBB.mLeft - margin <= b.mRight
@@ -131,7 +132,9 @@ def modernize(name, s):
           bufferedAction.observe(previousAction != mLevel.mPlayer.getDiagnosticAction()
               || previousAmmo != mLevel.mPlayer.mAmmo);""")
         s = patch(s, "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;",
-                  "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;\n    bufferedAction.clear();")
+                  "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;\n    bufferedAction.clear();\n    if (mLevel != null && mLevel.mPlayer != null) mLevel.mPlayer.clearUseLatch();")
+        # Replace the one original lift hint in the displayed text, not the map asset.
+        s = patch(s, '    String[] lines = normalized.split(', '    if ("Press 5\\nto call the elevator".equals(normalized)) normalized = "0 CALLS LIFT\\n0 RIDES LIFT";\n    String[] lines = normalized.split(')
         # Keep reading time and brand visibility approximately constant at the faster tick rate.
         s = s.replace("if (mFrames >= 50)", "if (mFrames >= 88)")
         s = s.replace("if (mFrames >= 12)", "if (mFrames >= 21)")

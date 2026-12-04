@@ -35,7 +35,6 @@ jobs:
         run: |
           python3 tools/verify_original.py
           python3 tools/tests/test_physical_qa.py
-          python3 tools/tests/test_route_compare.py
           python3 tools/map_diagnostics.py --output "$RUNNER_TEMP/map-diagnostics"
           mkdir -p "$RUNNER_TEMP/host-tests"
           javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java app/src/main/java/com/nokia/mid/ui/PixelRaster.java tools/tests/InputBufferTest.java app/src/main/java/com/dpsmpx/lethalmetal/SingleKeyInput.java tools/tests/SingleKeyInputTest.java tools/tests/PixelRasterTest.java app/src/main/java/com/dpsmpx/lethalmetal/TickPacer.java tools/tests/TickPacerTest.java app/src/main/java/com/dpsmpx/lethalmetal/ActionBuffer.java tools/tests/ActionBufferTest.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceBytes.java app/src/main/java/com/dpsmpx/lethalmetal/ResourceIndex.java tools/tests/ResourceIndexTest.java

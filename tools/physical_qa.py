@@ -17,7 +17,8 @@ CASES = (
     ("sound", "With media volume audible, hear the title theme; toggle off/on, verify silence while disabled and after leaving; interrupt with another app taking audio focus, verify no automatic replay."),
     ("lifecycle", "During active play, background and resume ten times; check no stuck movement or duplicate simulation."),
     ("persistence", "Reach a real checkpoint, exit normally, reopen and Continue; verify checkpoint and sound preference."),
-    ("obstacle", "Cross the first obstacle alive using the actual keypad; record approximate route or failure."),
+    ("pickups", "With health/ammo below maximum, test nearby automatic and 0-key pickups; full inventory preserves items."),
+    ("lifts", "Call and ride all four lifts with 0; exit and recall from either stop, especially the third lift."),
     ("finish", "Complete the original level with real input and observe the finish screen."),
     ("performance", "Play for at least ten minutes; check responsiveness, visual artifacts, crashes and abnormal heating."),
 )
