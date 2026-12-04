@@ -47,3 +47,17 @@ for _ in range(n):
 assert pos == len(m)
 assert types == {0:1,1:3,4:3,5:3,6:2,7:1,8:1,9:2,10:4,11:4,15:3}
 print(f"PASS: {len(ids)} resource entries; {count} tiles; {w}x{h} map; {n} objects; complete consumption")
+
+# The authors' WAV is an alternate rendering of the identical Nokia ringtone.
+import wave
+sounds = root.parents[2] / 'data/Nokia3510i/sounds'
+# root = upstream/res/Nokia3510i_ref/jar; parents[2] is upstream.
+assert (root / 'sound.nokia').read_bytes() == (sounds / 'theme1.nokia').read_bytes()
+assert bytes.fromhex((sounds / 'theme1.noktxt').read_text().strip()) == (root / 'sound.nokia').read_bytes()
+with wave.open(str(sounds / 'theme1.wav'), 'rb') as audio:
+    assert audio.getnchannels() == 2 and audio.getsampwidth() == 2
+    assert audio.getframerate() == 11025
+    assert 1.94 <= audio.getnframes() / audio.getframerate() <= 1.96
+    pcm = audio.readframes(audio.getnframes())
+    assert len(pcm) == audio.getnframes() * 4 and any(pcm)
+print('PASS: identical Nokia ringtone, author WAV format and duration')

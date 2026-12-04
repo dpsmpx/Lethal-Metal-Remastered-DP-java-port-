@@ -32,6 +32,7 @@ for name in ("01.data", "02.data", "03.data", "04.data", "map1.map", "tid4.dat16
 for name in ("LICENSE-GPL3", "LICENSE-CC-BY-NC-SA.txt", "README.md"):
     shutil.copyfile(src / name, assets / ("UPSTREAM-" + name))
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.mid", assets / "theme1.mid")
+shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.wav", assets / "theme1.wav")
 removed_gc = 0
 for p in java.rglob("*.java"):
     s = p.read_bytes().decode("latin-1")
@@ -97,6 +98,10 @@ for p in java.rglob("*.java"):
         assert old_wait in s
         s = s.replace(old_wait, "com.dpsmpx.lethalmetal.TickPacer.finishTick(tickStart);")
         s = s.replace("      com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);\n", "")
+        # Play the authors' theme once when the game title appears, if enabled.
+        old = '        mImageTitle = new CXSprite("DTIT", true);'
+        assert old in s
+        s = s.replace(old, old + "\n        engine.CFeedback.getInstance().playSound(0);")
         # Short brand screens, no hardware-era input blackout; retain story reading time.
         assert s.count("if (mFrames >= 100)") == 2
         s = s.replace("if (mFrames >= 100)", "if (mFrames >= 12)")
@@ -196,19 +201,27 @@ for p in java.rglob("*.java"):
          mOffset[_cell], lW, lH, _x, _y, _effect, _zoom == 1 ? 1 : 2);
 """ + s[end:]
     if p.name == "CFeedback.java":
-        # Reference data has no STIT chunk; Android uses the supplied original MIDI instead.
+        # STIT is absent; the authors supplied the identical Nokia ringtone and its WAV rendering.
         start = s.index("    // load the sounds from disk", s.index("public void addSound"))
         end = s.index("  public void playSound", start)
         s = s[:start] + """    if ("STIT".equals(_audioFile) && mSounds.isEmpty()) {
-      Sound sound = new Sound(new byte[0], 1);
-      sound.setGain(255);
-      mSounds.addElement(sound);
+      try (InputStream stream = com.dpsmpx.lethalmetal.RuntimeBridge.open("/sound.nokia")) {
+        byte[] data = com.dpsmpx.lethalmetal.ResourceBytes.read(stream, 4096);
+        Sound sound = new Sound(data, 1);
+        sound.setGain(255);
+        mSounds.addElement(sound);
+      } catch (IOException e) {
+        throw new IllegalStateException("Cannot load original ringtone", e);
+      }
     }
   }
 
 """ + s[end:]
         s = s.replace("if (!mSoundState)", "if (!mSoundState || _index < 0 || _index >= mSounds.size())")
         s = s.replace("mSounds = new Vector(6);", "mSounds = new Vector(6);\n    mSoundState = OptionsStore.getInstance().loadGameOptions().getSound() != 0;")
+        old = "    saveToOptions(_v);"
+        assert old in s
+        s = s.replace(old, old + "\n    if (!_v) Sound.stopAll();\n    else playSound(0);")
     if p.name == "OptionsStore.java":
         # Preserve the five original RMS record IDs, but commit them in one transaction.
         start = s.index("  public void saveGameOptions(")

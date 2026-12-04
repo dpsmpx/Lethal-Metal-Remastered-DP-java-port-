@@ -37,6 +37,7 @@ public final class GraphicsInstrumentation extends Instrumentation {
             if(!nonempty)throw new AssertionError("original assets did not draw");
             SpriteCacheScenarios.run();
             verifyResourceCache();
+            AudioScenarios.run();
             engine.EngineScenarios.run();
             GameplaySmoke.run(this);
             result.putString("stream","PASS: software Canvas, clipping, alpha, scaling, original sprite and font; engine scenarios; RMS checkpoint; real Activity boot, menus, original map and pause/resume\n");
