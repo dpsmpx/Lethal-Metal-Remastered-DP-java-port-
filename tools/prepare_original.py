@@ -295,3 +295,16 @@ for p in java.rglob("*.java"):
 assert removed_gc == 23, f"Unexpected upstream GC count: {removed_gc}"
 print("Removed", removed_gc, "explicit GC calls")
 print("Prepared", len(list(java.rglob("*.java"))), "original Java files and", len(list(assets.iterdir())), "assets")
+
+# Differential engine tests: original source in a disjoint namespace, test APK only.
+# Do not apply production fixes, rendering cache or timing edits to this copy.
+reference = out / "reference-java"
+for original in (src / "src/java/Nokia3510i_ref").rglob("*.java"):
+    source = original.read_bytes().decode("latin-1")
+    source = re.sub(r"(?m)^(package\s+)(engine|settings|ui|main)(;)", r"\1reference.\2\3", source)
+    source = re.sub(r"(?<![\w.])(engine|settings|ui|main)\.", r"reference.\1.", source)
+    source = source.replace("getClass().getResourceAsStream(", "com.dpsmpx.lethalmetal.RuntimeBridge.open(")
+    target = reference / "reference" / original.relative_to(src / "src/java/Nokia3510i_ref")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(source, encoding="utf-8")
+assert len(list(reference.rglob("*.java"))) == 35
