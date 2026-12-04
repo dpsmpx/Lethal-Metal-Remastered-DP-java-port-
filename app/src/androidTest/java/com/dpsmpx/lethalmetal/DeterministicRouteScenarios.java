@@ -398,6 +398,31 @@ final class DeterministicRouteScenarios {
             combatSummary.println("combat_finish="+combatBest.finish);
             combatSummary.println("combat_exact_trace_replay=true");
             check(!combat.checkError()&&!combatTrace.checkError()&&!combatSummary.checkError(),"combat reports");
+
+            // Probe weapon-state transitions in the full original scene instead of
+            // expanding the same heuristic search. Reference replay is independent.
+            try(PrintWriter full=new PrintWriter(new File(dir,"reference-full-route.csv"),"UTF-8");
+                PrintWriter probes=new PrintWriter(new File(dir,"weapon-route-probes.csv"),"UTF-8")){
+                FullRouteReference.header(full);
+                probes.println("case,ticks,end_x,end_y,hp,ammo,action,shooter_hp,first_ammo_spent_tick,reference_compared,reference_mismatches");
+                for(int variant=0;variant<4;variant++){
+                    driver.replay(combatBest);
+                    if(variant==1){driver.input(0,24);driver.input(FIRE,32);}
+                    if(variant==2){driver.input(FIRE,48);}
+                    if(variant==3){driver.input(0,12);driver.input(512,8);driver.input(FIRE,32);}
+                    Run probe=driver.run;
+                    int firstSpent=-1;
+                    for(int i=0;i<probe.rows.size();i++){
+                        if(Integer.parseInt(probe.rows.get(i).split(",")[6])<5){firstSpent=i+1;break;}
+                    }
+                    String label=new String[]{"control","settle-fire","hold-fire","crouch-fire"}[variant];
+                    int[] comparison=FullRouteReference.run(label,probe.keys,probe.combatRows,full);
+                    probes.println(label+","+probe.keys.size()+","+probe.finishX+","+probe.finishY+","+
+                        probe.finishHp+","+probe.finishAmmo+","+probe.finishAction+","+probe.shooterHp+","+
+                        firstSpent+","+comparison[0]+","+comparison[1]);probes.flush();
+                }
+                check(!full.checkError()&&!probes.checkError(),"full route reference reports");
+            }
             check(game.getFrameCount()==0,"detached background worker must not advance");
             check(!attempts.checkError()&&!trace.checkError()&&!summary.checkError(),"deterministic reports");
         }finally{
