@@ -57,8 +57,22 @@ for p in java.rglob("*.java"):
   public int getPublishedScreen() { return publishedScreen; }
   public boolean hasLoadedPlayer() { return mLevel != null && mLevel.mPlayer != null; }""")
         s = s.replace("      serviceRepaints();", "      serviceRepaints();\n      publishedScreen = mCurrentScreen;")
+        # SetScreen(GS_GAME) does the level initialization for GS_ENDLEVEL.
+        old = "      case GS_ENDLEVEL:\n        if (lEnter)\n        {\n          initLevel();\n          SetScreen(GS_GAME);"
+        assert old in s
+        s = s.replace(old, "      case GS_ENDLEVEL:\n        if (lEnter)\n        {\n          SetScreen(GS_GAME);")
         # The first matching line is inside the constructor catch; later ones are commented-out catches.
         s = s.replace("      //e.printStackTrace();", "      e.printStackTrace();", 1)
+    if p.name == "CObjectManager.java":
+        # A restarted level must not retain bullets owned by objects from the old map.
+        old = "    mObjects.removeAllElements();\n    mPlayer = null;"
+        assert old in s
+        s = s.replace(old, "    mObjects.removeAllElements();\n    mBullets.removeAllElements();\n    mPlayer = null;")
+    if p.name == "CObjBullet.java":
+        # A coordinate at the bottom edge is already outside the tile array.
+        old = "mRealY > (mLevel.mEnvManager.GetHeight() << 4)"
+        assert old in s
+        s = s.replace(old, "mRealY >= (mLevel.mEnvManager.GetHeight() << 4)")
     if p.name == "CXSprite.java":
         # The original 2x loop omitted the final column and allocated a row on every draw.
         start = s.index("       short[] lLine = new short[lW * 2];")

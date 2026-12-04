@@ -35,8 +35,9 @@ public final class GraphicsInstrumentation extends Instrumentation {
             int[] pixels=new int[96*65];frame.bitmap.getPixels(pixels,0,96,0,0,96,65);
             boolean nonempty=false;for(int p:pixels)if((p>>>24)!=0){nonempty=true;break;}
             if(!nonempty)throw new AssertionError("original assets did not draw");
+            engine.EngineScenarios.run();
             GameplaySmoke.run(this);
-            result.putString("stream","PASS: software Canvas, clipping, alpha, scaling, original sprite and font; RMS checkpoint; real Activity boot, menus, original map and pause/resume\n");
+            result.putString("stream","PASS: software Canvas, clipping, alpha, scaling, original sprite and font; engine scenarios; RMS checkpoint; real Activity boot, menus, original map and pause/resume\n");
             finish(Activity.RESULT_OK,result);
         }catch(Throwable e){result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(e));finish(Activity.RESULT_CANCELED,result);}
     }
