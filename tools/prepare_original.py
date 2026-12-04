@@ -150,6 +150,17 @@ for p in java.rglob("*.java"):
         publishedAction = -1;
       }
       publishedScreen = mCurrentScreen;""")
+        # The Android queue guarantees one tick per press. A stale release must not
+        # clear a newer key, and a release followed by a press must not leave _keyOff set.
+        start_release = s.index("  protected void keyReleased(int keyCode)")
+        end_release = s.index("  protected void keyRepeated(int keyCode)", start_release)
+        s = s[:start_release] + """  protected void keyReleased(int keyCode)
+  {
+    _keyCurrent &= ~getKeyMask(keyCode);
+    _keyOff = 0;
+  }
+
+""" + s[end_release:]
         # Screen changes must not inherit held keys (notably FIRE into an end screen).
         old = "    mCurrentScreen = _v;"
         assert old in s

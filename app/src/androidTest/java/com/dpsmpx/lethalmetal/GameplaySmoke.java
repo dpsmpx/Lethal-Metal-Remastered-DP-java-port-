@@ -86,6 +86,7 @@ final class GameplaySmoke {
             waitFrames(game,8);
             verifyLayout(instrumentation,activity);
             RuntimeTimingScenarios.run(instrumentation,activity,game,bootMs);
+            RootTouchScenarios.run(instrumentation,activity,game);
             // Options, help and credits via the original menu state machine.
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_OPTIONS_MENU);
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_MAIN_MENU);

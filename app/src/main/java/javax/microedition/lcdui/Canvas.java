@@ -20,11 +20,11 @@ public abstract class Canvas extends Displayable {
     public final void resetInput(){keys.reset();}
     protected void clearInputState(){}
     protected final void dispatchKeys(){
-        InputBuffer.Event event=keys.poll();
-        if(event==null)return;
-        if(event.reset)clearInputState();
-        else if(event.down)keyPressed(event.key);
-        else keyReleased(event.key);
+        for(InputBuffer.Event event:keys.pollTick()){
+            if(event.reset)clearInputState();
+            else if(event.down)keyPressed(event.key);
+            else keyReleased(event.key);
+        }
     }
     public void repaint(){}
     public void serviceRepaints(){synchronized(frame){paint(graphics);frameCount++;}RuntimeBridge.invalidate();}

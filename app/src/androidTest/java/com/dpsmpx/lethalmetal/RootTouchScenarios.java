@@ -1,0 +1,63 @@
+package com.dpsmpx.lethalmetal;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import ui.GameScreen;
+
+/** Exercise Android's actual view-tree dispatch, rather than calling a key view directly. */
+final class RootTouchScenarios {
+    private static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
+    private static void send(Instrumentation ins,Activity a,int code,int action,long down,boolean outside){
+        ins.runOnMainSync(()->{
+            View root=a.getWindow().getDecorView(),key=root.findViewWithTag("key:"+code);
+            check(key!=null,"missing root key");
+            int[] rp=new int[2],kp=new int[2];root.getLocationOnScreen(rp);key.getLocationOnScreen(kp);
+            float x=kp[0]-rp[0]+key.getWidth()/2f,y=kp[1]-rp[1]+key.getHeight()/2f;
+            if(outside){x=1;y=1;}
+            MotionEvent event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0);
+            try{check(root.dispatchTouchEvent(event),"root touch "+code+" action "+action);}
+            finally{event.recycle();}
+        });
+    }
+    private static void tap(Instrumentation ins,Activity a,GameScreen game,int code){
+        long down=SystemClock.uptimeMillis();
+        send(ins,a,code,MotionEvent.ACTION_DOWN,down,false);
+        send(ins,a,code,MotionEvent.ACTION_UP,down,false);
+        SessionReplay.frames(game,4);
+    }
+    private static void pressed(Instrumentation ins,Activity a,int code,boolean expected){
+        ins.runOnMainSync(()->{
+            View key=a.getWindow().getDecorView().findViewWithTag("key:"+code);
+            check(key!=null&&key.isPressed()==expected,"key visual state "+code);
+        });
+    }
+    static void run(Instrumentation ins,Activity a,GameScreen game){
+        check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"root test starts in main menu");
+        long down=SystemClock.uptimeMillis();
+        send(ins,a,56,MotionEvent.ACTION_DOWN,down,false);
+        pressed(ins,a,56,true);
+        SessionReplay.frames(game,3);
+        send(ins,a,56,MotionEvent.ACTION_MOVE,down,true);
+        pressed(ins,a,56,false);
+        send(ins,a,56,MotionEvent.ACTION_UP,down,true);
+        SessionReplay.frames(game,3);
+        // First down was processed once; second down selects Options.
+        tap(ins,a,game,56);tap(ins,a,game,53);
+        check(game.getPublishedScreen()==GameScreen.GS_OPTIONS_MENU,"root dispatch options entry");
+        down=SystemClock.uptimeMillis();
+        send(ins,a,56,MotionEvent.ACTION_DOWN,down,false);
+        pressed(ins,a,56,true);
+        SessionReplay.frames(game,3);
+        send(ins,a,56,MotionEvent.ACTION_CANCEL,down,false);
+        pressed(ins,a,56,false);
+        SessionReplay.frames(game,3);
+        tap(ins,a,game,53);
+        check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"cancel must not latch down key");
+        tap(ins,a,game,50);tap(ins,a,game,50);
+        check(game.getPublishedScreen()==GameScreen.GS_MAIN_MENU,"main menu restored");
+        System.out.println("PASS: root-dispatched touch, drag-out release, cancel and real menu navigation");
+    }
+}

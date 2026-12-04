@@ -13,6 +13,21 @@ public final class InputBufferTest {
         q.reset();q.poll();for(int i=0;i<80;i++)q.offer(i,true);
         int n=0;boolean reset=false;while((e=q.poll())!=null){n++;reset|=e.reset;}
         check(n<=64&&reset);
-        System.out.println("PASS: quick tap, repeat suppression, softkey, focus reset, bounded queue");
+        q.reset();q.pollTick();
+        q.offer(52,true);q.offer(52,false);q.offer(54,true);q.offer(54,false);
+        InputBuffer.Event[] tick=q.pollTick();
+        check(tick.length==1&&tick[0].key==52&&tick[0].down);
+        tick=q.pollTick();
+        check(tick.length==2&&tick[0].key==52&&!tick[0].down&&tick[1].key==54&&tick[1].down);
+        tick=q.pollTick();check(tick.length==1&&tick[0].key==54&&!tick[0].down);
+        check(q.pollTick().length==0);
+        q.offer(53,true);q.offer(53,false);q.offer(53,true);q.offer(53,false);
+        check(q.pollTick().length==1);
+        tick=q.pollTick();check(tick.length==2&&!tick[0].down&&tick[1].down);
+        check(q.pollTick().length==1);
+        q.offer(54,true);q.reset();q.offer(50,true);
+        tick=q.pollTick();check(tick.length==1&&tick[0].reset);
+        tick=q.pollTick();check(tick.length==1&&tick[0].key==50&&tick[0].down);
+        System.out.println("PASS: quick tap, repeat suppression, softkey, focus reset, bounded queue and same-tick key handoff");
     }
 }
