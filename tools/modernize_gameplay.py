@@ -27,31 +27,70 @@ def modernize(name, s):
     return true;
   }
 
-  // Explicit USE is independent of the legacy shooting/animation state.
-  // Prefer a ridden platform, then a nearby terminal, then recall or pickup.
-  private void useNearby() {
+  // Query and execution use the same priorities and range checks.
+  private CObjBase useTarget() {
     java.util.Vector objects = mLevel.mObjectManager.mObjects;
     for (int i=0; i<objects.size(); i++) {
       CObjBase o = (CObjBase)objects.elementAt(i);
       if (o instanceof CObjTouchElevator && !o.GetTerminated()
-          && ((CObjTouchElevator)o).rideFrom(this)) return;
+          && ((CObjTouchElevator)o).OverPlatform(mBB)) return o;
     }
     for (int i=0; i<objects.size(); i++) {
       CObjBase o = (CObjBase)objects.elementAt(i);
       if (o instanceof CObjButton && !o.GetTerminated() && near(o.mBB, 6)) {
-        ((CObjButton)o).Activate(); return;
+        CObjTouchElevator lift = mLevel.mObjectManager.GetElevator(((CObjButton)o).getLinkedElevatorId());
+        if (lift != null && lift.Does(CObjElevator.A_WAIT_IN1)) return o;
       }
     }
     for (int i=0; i<objects.size(); i++) {
       CObjBase o = (CObjBase)objects.elementAt(i);
       if (o instanceof CObjTouchElevator && !o.GetTerminated()
-          && ((CObjTouchElevator)o).recallFrom(this)) return;
+          && ((CObjTouchElevator)o).canRecallFrom(this)) return o;
     }
     for (int i=0; i<objects.size(); i++) {
       CObjBase o = (CObjBase)objects.elementAt(i);
-      if (o instanceof CObjPowerUp && near(o.mBB, 8)
-          && collect((CObjPowerUp)o)) return;
+      if (o instanceof CObjPowerUp && !o.GetTerminated() && near(o.mBB, 8)) {
+        int type = ((CObjPowerUp)o).GetType();
+        if ((type == CObjPowerUp.POWER_AMMO && mAmmo < 5)
+            || (type == CObjPowerUp.POWER_HEALTH && mHP < 3)) return o;
+      }
     }
+    return null;
+  }
+
+  public final com.dpsmpx.lethalmetal.UseHint getUseHint() {
+    if (mHP <= 0) return com.dpsmpx.lethalmetal.UseHint.NONE;
+    CObjBase target = useTarget();
+    if (target instanceof CObjTouchElevator) {
+      CObjTouchElevator lift = (CObjTouchElevator)target;
+      if (!lift.OverPlatform(mBB)) return com.dpsmpx.lethalmetal.UseHint.CALL;
+      if (lift.Does(CObjElevator.A_WAIT_IN1) || lift.Does(CObjElevator.A_WAIT_IN2))
+        return com.dpsmpx.lethalmetal.UseHint.RIDE;
+      return com.dpsmpx.lethalmetal.UseHint.MOVING;
+    }
+    if (target instanceof CObjButton) return com.dpsmpx.lethalmetal.UseHint.CALL;
+    if (target instanceof CObjPowerUp)
+      return ((CObjPowerUp)target).GetType() == CObjPowerUp.POWER_HEALTH
+          ? com.dpsmpx.lethalmetal.UseHint.HEALTH : com.dpsmpx.lethalmetal.UseHint.AMMO;
+    java.util.Vector objects = mLevel.mObjectManager.mObjects;
+    for (int i=0; i<objects.size(); i++) {
+      CObjBase o = (CObjBase)objects.elementAt(i);
+      if (o instanceof CObjPowerUp && !o.GetTerminated() && near(o.mBB, 8)) {
+        int type = ((CObjPowerUp)o).GetType();
+        if (type == CObjPowerUp.POWER_HEALTH && mHP >= 3) return com.dpsmpx.lethalmetal.UseHint.HEALTH_FULL;
+        if (type == CObjPowerUp.POWER_AMMO && mAmmo >= 5) return com.dpsmpx.lethalmetal.UseHint.AMMO_FULL;
+      }
+    }
+    return com.dpsmpx.lethalmetal.UseHint.NONE;
+  }
+
+  private void useNearby() {
+    CObjBase target = useTarget();
+    if (target instanceof CObjTouchElevator) {
+      CObjTouchElevator lift = (CObjTouchElevator)target;
+      if (!lift.rideFrom(this)) lift.recallFrom(this);
+    } else if (target instanceof CObjButton) ((CObjButton)target).Activate();
+    else if (target instanceof CObjPowerUp) collect((CObjPowerUp)target);
   }""")
         s = patch(s, """    // 0
     if ((_key & 1024) != 0)
@@ -95,6 +134,11 @@ def modernize(name, s):
         && p.mBB.mLeft <= destination.x + width + 6;
   }
 
+  final boolean canRecallFrom(CObjPlayer player) {
+    return (Does(A_WAIT_IN1) && nearEndpoint(player, mDestination2))
+        || (Does(A_WAIT_IN2) && nearEndpoint(player, mDestination1));
+  }
+
   final boolean recallFrom(CObjPlayer player) {
     if (Does(A_WAIT_IN1) && nearEndpoint(player, mDestination2)) {
       SetA(A_MOVE_TO2); return true;
@@ -133,6 +177,17 @@ def modernize(name, s):
               || previousAmmo != mLevel.mPlayer.mAmmo);""")
         s = patch(s, "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;",
                   "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;\n    bufferedAction.clear();\n    if (mLevel != null && mLevel.mPlayer != null) mLevel.mPlayer.clearUseLatch();")
+        # Release+press of the same key may arrive within one dispatch batch.
+        # Explicit release edges must reset the USE latch and action-buffer edge.
+        s = patch(s, "    _keyCurrent &= ~getKeyMask(keyCode);", """    bufferedAction.released(getKeyMask(keyCode));
+    if (keyCode == 48 && mLevel != null && mLevel.mPlayer != null) mLevel.mPlayer.clearUseLatch();
+    _keyCurrent &= ~getKeyMask(keyCode);""")
+        s = patch(s, "  private volatile int publishedScreen = -1;", """  private volatile int publishedScreen = -1;
+  private volatile com.dpsmpx.lethalmetal.UseHint publishedUseHint = com.dpsmpx.lethalmetal.UseHint.NONE;
+  public com.dpsmpx.lethalmetal.UseHint getPublishedUseHint() { return publishedUseHint; }""")
+        s = patch(s, "      publishedScreen = mCurrentScreen;", """      publishedUseHint = mCurrentScreen == GS_GAME && mLevel != null && mLevel.mPlayer != null
+          ? mLevel.mPlayer.getUseHint() : com.dpsmpx.lethalmetal.UseHint.NONE;
+      publishedScreen = mCurrentScreen;""")
         # Replace the one original lift hint in the displayed text, not the map asset.
         s = patch(s, '    String[] lines = normalized.split(', '    if ("Press 5\\nto call the elevator".equals(normalized)) normalized = "0 CALLS LIFT\\n0 RIDES LIFT";\n    String[] lines = normalized.split(')
         # Keep reading time and brand visibility approximately constant at the faster tick rate.

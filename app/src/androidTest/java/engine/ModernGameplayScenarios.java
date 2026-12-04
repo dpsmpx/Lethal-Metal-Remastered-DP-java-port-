@@ -5,6 +5,7 @@ import settings.OptionsStore;
 import java.io.File;
 import java.io.PrintWriter;
 import com.dpsmpx.lethalmetal.RuntimeBridge;
+import com.dpsmpx.lethalmetal.UseHint;
 
 /** Isolated local fixtures, never a route or an automatic walkthrough. */
 public final class ModernGameplayScenarios {
@@ -61,14 +62,19 @@ public final class ModernGameplayScenarios {
         try(PrintWriter out=new PrintWriter(new File(dir,"modern-gameplay.txt"),"UTF-8")){
             CLevel l=fresh();CObjPlayer p=l.mPlayer;
             CObjPowerUp hp=pickup(l,CObjPowerUp.POWER_HEALTH);
-            beside(p,hp,2);p.ManageObjCollision(hp);
+            beside(p,hp,2);
+            check(p.getUseHint()==UseHint.HEALTH_FULL,"full health feedback");
+            p.ManageObjCollision(hp);
             check(!hp.GetTerminated()&&p.GetHP()==3,"full health preserves item");
-            p.SetHP(2);p.ManageObjCollision(hp);
+            p.SetHP(2);check(p.getUseHint()==UseHint.HEALTH,"available health feedback");
+            p.ManageObjCollision(hp);
             check(hp.GetTerminated()&&p.GetHP()==3,"automatic nearby health");
             CObjPowerUp ammo=pickup(l,CObjPowerUp.POWER_AMMO);
             p.mAmmo=1;beside(p,ammo,30);use(p);
             check(!ammo.GetTerminated()&&p.mAmmo==1,"no remote pickup");
-            beside(p,ammo,5);use(p);
+            beside(p,ammo,5);
+            check(p.getUseHint()==UseHint.AMMO,"available ammo feedback");
+            use(p);
             check(ammo.GetTerminated()&&p.mAmmo==Math.min(5,1+ammo.GetPower()),"USE nearby ammo");
             p.ManageObjCollision(ammo);check(p.mAmmo==Math.min(5,1+ammo.GetPower()),"cannot collect twice");
             out.println("pickup_auto_and_use=pass");out.flush();
@@ -80,7 +86,9 @@ public final class ModernGameplayScenarios {
                 for(Object o:l.mObjectManager.mObjects)if(o instanceof CObjButton&&
                     ((CObjButton)o).getLinkedElevatorId()==id){button=(CObjButton)o;break;}
                 check(button!=null,"linked terminal");
-                beside(p,button,2);use(p);
+                beside(p,button,2);
+                check(p.getUseHint()==UseHint.CALL,"terminal feedback "+id);
+                use(p);
                 check(lift.Does(CObjElevator.A_MOVE_TO2),"USE activates terminal "+id);
                 int outward=arrive(lift,CObjElevator.A_WAIT_IN2,null);
                 int x2=lift.mBB.mLeft,y2=lift.mBB.mTop;
@@ -89,19 +97,25 @@ public final class ModernGameplayScenarios {
                     lift.Update();lift.ManageObjCollision(p);
                     check(lift.Does(CObjElevator.A_WAIT_IN2),"boarding does not auto-depart");
                 }
+                check(p.getUseHint()==UseHint.RIDE,"ride feedback");
                 use(p);check(lift.Does(CObjElevator.A_MOVE_TO1),"return from endpoint 2");
+                check(p.getUseHint()==UseHint.MOVING,"moving feedback");
                 int back=arrive(lift,CObjElevator.A_WAIT_IN1,p);
                 check(lift.mBB.mLeft==x1&&lift.mBB.mTop==y1,"original endpoint restored");
                 // Held USE must not trigger another departure upon arrival.
                 p.ComputeAction(1024);check(lift.Does(CObjElevator.A_WAIT_IN1),"held USE does not bounce");
-                use(p);check(lift.Does(CObjElevator.A_MOVE_TO2),"ride from endpoint 1");
+                p.clearUseLatch();p.ComputeAction(1024);
+                check(lift.Does(CObjElevator.A_MOVE_TO2),"release/repress without idle tick at endpoint 1");
                 arrive(lift,CObjElevator.A_WAIT_IN2,p);
-                feet(p,x1,y1+1);use(p);
+                feet(p,x1,y1+1);
+                check(p.getUseHint()==UseHint.CALL,"recall feedback");
+                use(p);
                 check(lift.Does(CObjElevator.A_MOVE_TO1),"recall from other endpoint");
                 arrive(lift,CObjElevator.A_WAIT_IN1,null);
                 actualMapRide(id);
                 out.println("lift_"+id+"=pass,out_ticks="+outward+",return_ticks="+back+",map_ride=pass");out.flush();
             }
+            out.println("contextual_use_and_release_repress=pass");
             out.println("result=pass");check(!out.checkError(),"modern QA report");
         }finally{OptionsStore.getInstance().saveGameOptions(saved);}
     }

@@ -12,6 +12,9 @@ public final class ActionBufferTest {
         check(b.select(256)==256);b.observe(true);
         check(b.select(256)==256);check(b.select(0)==0);
         check(b.select(1024)==1024);check(b.select(0)==0);
-        System.out.println("PASS: bounded jump/fire buffering, consumption, cancellation and reset");
+        b.clear();check(b.select(256)==256);b.observe(true);
+        b.released(256);check(b.select(256)==256);
+        check(b.select(0)==256);b.observe(true);check(b.select(0)==0);
+        System.out.println("PASS: bounded jump/fire buffering, consumption, cancellation, release/repress and reset");
     }
 }

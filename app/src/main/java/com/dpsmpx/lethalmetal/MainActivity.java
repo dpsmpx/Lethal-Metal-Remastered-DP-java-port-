@@ -15,7 +15,8 @@ public final class MainActivity extends Activity {
     private TouchKeypad keypad;
     private main.MainMIDlet midlet;
     private final ArrayList<PhoneKey> keys=new ArrayList<>();
-    private PhoneKey activeKey;
+    private PhoneKey activeKey,useKey;
+    private UseHint shownUseHint=UseHint.NONE;
     private final SingleKeyInput input=new SingleKeyInput(this::send);
     private static final int PANEL=0xff171b21, KEY=0xff303842, TEXT=0xfff0f3f6, ACCENT=0xffb1d5b5;
     @Override public void onCreate(Bundle state){
@@ -70,6 +71,7 @@ public final class MainActivity extends Activity {
     }
     private void addKey(LinearLayout row,String number,String hint,int code,float weight){
         PhoneKey key=new PhoneKey(number,hint,code);
+        if(code==48)useKey=key;
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,weight);
         lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(key,lp);keys.add(key);
     }
@@ -226,6 +228,7 @@ public final class MainActivity extends Activity {
     private final class PhoneKey extends LinearLayout {
         final int code;int pointer=-1;
         private boolean touchClick;
+        private TextView hintView;
         PhoneKey(String number,String hint,int code){
             super(MainActivity.this);this.code=code;setTag("key:"+code);
             setOrientation(VERTICAL);setGravity(Gravity.CENTER);setClickable(true);
@@ -237,8 +240,14 @@ public final class MainActivity extends Activity {
             TextView big=new TextView(MainActivity.this);big.setText(number);big.setTextColor(TEXT);big.setTextSize(number.length()>2?19:27);big.setTypeface(Typeface.DEFAULT,Typeface.BOLD);big.setGravity(Gravity.CENTER);
             big.setIncludeFontPadding(false);addView(big,new LinearLayout.LayoutParams(-1,-2));
             if(!hint.isEmpty()){
-                TextView small=new TextView(MainActivity.this);small.setText(hint);small.setTextColor(ACCENT);small.setTextSize(10);small.setGravity(Gravity.CENTER);small.setMaxLines(2);small.setIncludeFontPadding(false);
+                TextView small=new TextView(MainActivity.this);hintView=small;small.setText(hint);small.setTextColor(ACCENT);small.setTextSize(10);small.setGravity(Gravity.CENTER);small.setMaxLines(2);small.setIncludeFontPadding(false);
                 addView(small,new LinearLayout.LayoutParams(-1,-2));
+            }
+        }
+        void showUseHint(UseHint hint){
+            if(hintView!=null){
+                hintView.setText(hint.label);
+                setContentDescription("0 "+hint.label);
             }
         }
         @Override public boolean onTouchEvent(android.view.MotionEvent e){
@@ -273,6 +282,13 @@ public final class MainActivity extends Activity {
             float w=96*scale,h=65*scale;
             dst.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
             screen.render(c,dst,p);
+            UseHint hint=screen instanceof ui.GameScreen
+                ? ((ui.GameScreen)screen).getPublishedUseHint():UseHint.NONE;
+            if(hint!=shownUseHint){
+                shownUseHint=hint;
+                // Update layout outside onDraw and only on a changed hint.
+                post(()->{if(useKey!=null)useKey.showUseHint(shownUseHint);});
+            }
         }
     }
 }

@@ -50,3 +50,5 @@ Key 0 is now explicit USE. Health/ammunition collect automatically when not full
 For modern touch layout, slide a finger directly between adjacent keys and across the gaps without lifting it; verify the new action starts, the old one releases, and leaving/re-entering the keypad does not leave a stuck key. Try a second finger and a physical key while touching, then release the older touch. Check compact and tall portrait screens: no clipped keys and no overlap with the game.
 
 Rapidly slide left/right and roll between simulation ticks; the latest direction should take effect rather than playing a backlog of obsolete movement commands. Confirm distinct fire, jump and USE taps are not lost. Press pause while touching a movement key, then resume; stale input must not affect the new screen.
+
+Check the 0-key context label while near an item (including full health/ammo), a call terminal and a lift before/during a ride. Verify a quick release/repress registers as a fresh action, but keeping the key held does not trigger repeated lift departures.

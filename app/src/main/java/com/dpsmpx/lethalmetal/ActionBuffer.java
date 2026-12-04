@@ -20,6 +20,8 @@ public final class ActionBuffer {
         if(remaining>0&&--remaining==0)pending=0;
         return selected;
     }
+    /** A real release arms the next tap even when release/down share a tick. */
+    public void released(int mask){if(previous==mask)previous=0;}
     public void observe(boolean accepted){if(accepted){pending=0;remaining=0;}}
     public void clear(){previous=pending=remaining=0;}
 }
