@@ -39,3 +39,6 @@ Offline tests: `python3 tools/tests/test_physical_qa.py`.
 No physical results are claimed until reports from actual devices are reviewed.
 
 For audio, also start the original theme while another media app is playing, and interrupt it with another app requesting audio focus. Verify the short theme stops and does not automatically restart on regaining focus. Do not change the saved sound preference merely because focus was lost.
+
+### Navigation investigation
+The synchronous route documented in Phase 1 reaches the real checkpoint, calls three original lifts and arrives at the upper-left ledge. This is not yet a full real-time keypad walkthrough. For manual testing, key 5 fires or activates terminals when the original player is in a suitable standing action; firing while falling/recovering is ignored by the original state machine. Do not infer a defect solely from the absence of a shot in those states.

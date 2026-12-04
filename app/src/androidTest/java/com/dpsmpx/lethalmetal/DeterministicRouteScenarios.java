@@ -176,7 +176,7 @@ final class DeterministicRouteScenarios {
             return run;
         }
         void replayPrefix(Run expected,int length)throws Exception{
-            reset();budget=EXTENDED_LIMIT;
+            reset();budget=Math.max(EXTENDED_LIMIT,length);
             check(length>=0&&length<=expected.keys.size(),"prefix length");
             for(int i=0;i<length;i++){
                 tick(expected.keys.get(i));
@@ -221,6 +221,133 @@ final class DeterministicRouteScenarios {
                 case 8:input(LEFT,4);input(0,8);input(FIRE,20);break;
                 default:throw new AssertionError("unknown maneuver");
             }
+        }
+    }
+    private static final int[][] VERIFIED_MILESTONE_ROUTE={
+        {0,8},
+        {32,20},
+        {0,16},
+        {16384,1},
+        {0,15},
+        {256,185},
+        {16384,40},
+        {32,33},
+        {256,1},
+        {32,12},
+        {256,1},
+        {32,3},
+        {0,12},
+        {256,20},
+        {16,14},
+        {0,80},
+        {16,5},
+        {0,320},
+        {16384,1},
+        {0,280},
+        {16384,1},
+        {0,30},
+        {4096,80},
+        {16,8},
+        {0,20},
+        {8192,1},
+        {0,40},
+        {4096,20},
+        {0,20},
+        {16,5},
+        {0,20},
+        {16384,1},
+        {0,40},
+        {4096,20},
+        {32,1},
+        {0,10},
+        {256,15},
+        {0,200},
+        {16,12},
+        {0,50},
+        {8192,1},
+        {0,260},
+        {8192,1},
+        {0,45},
+        {16,5},
+        {0,20},
+        {8192,1},
+        {0,45},
+        {4096,20},
+        {16,1},
+        {0,10},
+        {256,15},
+        {8192,1},
+        {0,45},
+        {8192,1},
+        {0,200}
+    };
+    private static void milestone(Driver driver,File dir,String header)throws Exception{
+        driver.reset();driver.budget=2332;
+        boolean shooter=false,lift2=false,lift3=false,lift4=false,checkpoint=false,health=false;
+        try(PrintWriter trace=new PrintWriter(new File(dir,"milestone-route.csv"),"UTF-8");
+            PrintWriter summary=new PrintWriter(new File(dir,"milestone-summary.txt"),"UTF-8")){
+            trace.println(header+",first_shooter_hp,first_shooter_x,first_shooter_y");
+            int ticks=0;
+            for(int[] segment:VERIFIED_MILESTONE_ROUTE){
+                for(int i=0;i<segment[1];i++){
+                    check(driver.canStep(),"milestone route ended early at "+ticks);
+                    driver.tick(segment[0]);ticks++;
+                    Run run=driver.run;
+                    trace.println(run.combatRows.get(ticks-1));trace.flush();
+                    if(ticks==245){
+                        check(run.firstShooterDefeated&&run.shooterHp==0&&run.finishHp==2,
+                              "first shooter defeated through normal input");
+                        shooter=true;
+                    }
+                    if(ticks==1067){
+                        check(run.firstLiftActivated&&run.finishY<280&&run.finishHp>0,"first lift ride");
+                        lift2=true;
+                    }
+                    if(ticks==1312){
+                        Options saved=OptionsStore.getInstance().loadGameOptions();
+                        check(!saved.isNewLevel()&&saved.getX()==319&&saved.getY()==133,
+                              "natural original checkpoint persisted");
+                        checkpoint=true;
+                    }
+                    if(ticks==1922){
+                        check(run.finishY<120&&run.finishX>=260&&run.finishX<=295&&
+                              ((Number)ReferenceObjectScenarios.get(driver.map.mObjectManager.GetElevator(3),"mCurrentAction")).intValue()==2,
+                              "second lift ride");
+                        lift3=true;
+                    }
+                    if(ticks==2085){
+                        check(((Number)ReferenceObjectScenarios.get(driver.map.mObjectManager.GetElevator(4),"mCurrentAction")).intValue()!=2,
+                              "third lift called by original terminal");
+                        lift4=true;
+                    }
+                    if(ticks==2332){
+                        check(run.finishHp==3&&run.finishX==124&&run.finishY==114,"original health pickup and upper-left ledge");
+                        health=true;
+                    }
+                }
+            }
+            Run route=driver.run;
+            check(shooter&&lift2&&lift3&&lift4&&checkpoint&&health&&ticks==2332,"all route milestones");
+            driver.replay(route);
+            Options saved=OptionsStore.getInstance().loadGameOptions();
+            check(!saved.isNewLevel()&&saved.getX()==319&&saved.getY()==133,"checkpoint reproduced on replay");
+            summary.println("milestone_ticks="+ticks);
+            summary.println("milestone_shooter_defeated="+shooter);
+            summary.println("milestone_lift2_ride="+lift2);
+            summary.println("milestone_checkpoint="+checkpoint);
+            summary.println("milestone_lift3_ride="+lift3);
+            summary.println("milestone_lift4_called="+lift4);
+            summary.println("milestone_health_pickup="+health);
+            summary.println("milestone_end_x="+route.finishX);
+            summary.println("milestone_end_y="+route.finishY);
+            summary.println("milestone_end_hp="+route.finishHp);
+            summary.println("milestone_end_ammo="+route.finishAmmo);
+            summary.println("milestone_finish="+route.finish);
+            summary.println("milestone_exact_replay=true");
+            try(FileOutputStream file=new FileOutputStream(new File(dir,"milestone-end.png"))){
+                check(driver.image.bitmap.compress(Bitmap.CompressFormat.PNG,100,file),"milestone PNG");
+            }
+            check(!trace.checkError()&&!summary.checkError(),"milestone reports");
         }
     }
     static void run()throws Exception{
@@ -423,6 +550,7 @@ final class DeterministicRouteScenarios {
                 }
                 check(!full.checkError()&&!probes.checkError(),"full route reference reports");
             }
+            milestone(driver,dir,header);
             check(game.getFrameCount()==0,"detached background worker must not advance");
             check(!attempts.checkError()&&!trace.checkError()&&!summary.checkError(),"deterministic reports");
         }finally{
