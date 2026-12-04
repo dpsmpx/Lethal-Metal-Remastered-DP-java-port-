@@ -40,13 +40,17 @@ assert set(terminals)==set(lifts)=={2,3,4,5}
 trace=[]
 if args.trace and args.trace.exists():
     with args.trace.open(newline="") as stream:
-        trace=[(int(row["x"]),int(row["y"])) for row in csv.DictReader(stream)
-               if 0<=int(row["x"])<w*16 and 0<=int(row["y"])<h*16]
+        for row in csv.DictReader(stream):
+            x,y=int(row["x"]),int(row["y"])
+            if row["stage"].startswith("spawn") and trace and trace[-1] is not None:
+                trace.append(None)
+            if 0<=x<w*16 and 0<=y<h*16:
+                trace.append((x,y))
 args.output.mkdir(parents=True,exist_ok=True)
 report={"width_tiles":w,"height_tiles":h,"tile_size":16,"storage_order":"column-major",
         "collision_flags":{"up":1,"down":2,"left":4,"right":8,"ladder":16},
         "objects":objects,"tile_flags":grid,"terminal_lift_ids":sorted(terminals),
-        "trace_points":len(trace)}
+        "trace_points":sum(point is not None for point in trace)}
 (args.output/"original-map.json").write_text(json.dumps(report,indent=2)+"\n")
 svg=['<svg xmlns="http://www.w3.org/2000/svg" width="840" height="880" viewBox="0 0 420 440">',
      '<rect width="420" height="440" fill="#141820"/>',
@@ -69,8 +73,17 @@ for obj in objects:
     svg.append(f'<circle cx="{x}" cy="{y}" r="2.8" fill="{colors.get(obj["type"],"#aeb8c6")}"/>')
     svg.append(f'<text x="{x+3}" y="{y-3}" fill="#f3f4f6" font-size="5">{escape(label)}</text>')
 if trace:
-    points=" ".join(f"{x},{y}" for x,y in trace)
-    svg.append(f'<polyline points="{points}" stroke="#4cf6b0" stroke-width="1.5" fill="none"/>')
+    segments=[[]]
+    for point in trace:
+        if point is None:
+            segments.append([])
+        else:
+            segments[-1].append(point)
+    for segment in segments:
+        if len(segment)<2:
+            continue
+        points=" ".join(f"{x},{y}" for x,y in segment)
+        svg.append(f'<polyline points="{points}" stroke="#4cf6b0" stroke-width="1.5" fill="none"/>')
 svg.extend(['</g>','<text x="10" y="433" font-size="7" fill="#ddd">Edges = collision flags; gold = ladders; green line = actual observed trace.</text>','</svg>'])
 (args.output/"original-map.svg").write_text("\n".join(svg)+"\n")
 print(f"PASS: map diagnostics: {w}x{h}, {count} objects, four terminal/lift pairs, {len(trace)} trace samples")
