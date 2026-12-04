@@ -63,6 +63,11 @@ for p in java.rglob("*.java"):
         s = s.replace(old, "      case GS_ENDLEVEL:\n        if (lEnter)\n        {\n          SetScreen(GS_GAME);")
         # The first matching line is inside the constructor catch; later ones are commented-out catches.
         s = s.replace("      //e.printStackTrace();", "      e.printStackTrace();", 1)
+    if p.name in ("CObjPlayer.java", "CObjAIShooter.java", "CObjAISlasher.java"):
+        # A consumed projectile or object cannot interact again in the same tick.
+        import re
+        s, n = re.subn(r"(void ManageObjCollision\(CObjBase _obj\)\s*\{)", r"\1\n    if (_obj == null || _obj.mTerminated || mTerminated) return;", s, count=1)
+        assert n == 1, p.name
     if p.name == "CObjectManager.java":
         # A restarted level must not retain bullets owned by objects from the old map.
         old = "    mObjects.removeAllElements();\n    mPlayer = null;"
@@ -73,6 +78,11 @@ for p in java.rglob("*.java"):
         old = "mRealY > (mLevel.mEnvManager.GetHeight() << 4)"
         assert old in s
         s = s.replace(old, "mRealY >= (mLevel.mEnvManager.GetHeight() << 4)")
+        old = "int lColData = mLevel.mEnvManager.GetCollisionMap(GetMidX() >> 4, mRealY >> 4);"
+        assert old in s
+        s = s.replace(old, """int tileX = GetMidX() >> 4;
+    if (tileX < -1 || tileX > mLevel.mEnvManager.GetWidth()) { mTerminated = true; return; }
+    int lColData = mLevel.mEnvManager.GetCollisionMap(tileX, mRealY >> 4);""")
     if p.name == "CXSprite.java":
         # The original 2x loop omitted the final column and allocated a row on every draw.
         start = s.index("       short[] lLine = new short[lW * 2];")

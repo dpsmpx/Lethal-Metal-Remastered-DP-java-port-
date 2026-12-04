@@ -83,7 +83,8 @@ public final class EngineScenarios {
             Image frame=Image.createImage(96,65);
             level.Paint(frame.getGraphics());
             check(level.mPlayer!=null,"real level tick");
-            System.out.println("PASS: original map roster, pickups, mine, elevator, bullets, checkpoint and level tick");
+            CombatScenarios.run(level);
+            System.out.println("PASS: original map roster, pickups, mine, elevator, bullets, checkpoint, level tick and combat scenarios");
         }finally{store.saveGameOptions(saved);}
     }
 }
