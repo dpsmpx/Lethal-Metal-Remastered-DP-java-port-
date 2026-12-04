@@ -22,3 +22,5 @@ Key 0 displays context-sensitive interaction feedback, including full health/amm
 Grounded movement responds immediately to direction changes and jump input from running/braking, without removing the original jump preparation or damage recovery animations.
 
 Grounded movement can enter the original draw/crouch/roll animations directly. In live play, ammunition is charged on actual fire rather than at the start of drawing a weapon; interrupted draws no longer waste rounds.
+
+Short jump/fire taps are buffered for at most eight ticks (about 267 ms), rolls for five ticks; competing input, transitions and invalid pending actions cancel the buffer. Reload duration and airborne collision rules remain unchanged.

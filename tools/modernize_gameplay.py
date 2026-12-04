@@ -144,6 +144,16 @@ def modernize(name, s):
   /** Respond to a new grounded direction/jump without waiting for a walk/run
    * or braking animation to finish. The destination's original frames,
    * speed table and preparation are unchanged. No airborne/hit overrides. */
+  public final boolean canBufferAction(int key) {
+    if (mHP <= 0) return false;
+    if (key == 256 && mAmmo <= 0) {
+      // A stationary legacy terminal press does not require ammunition.
+      return mCanPushButton && (Does(A_STOP_LEFT) || Does(A_STOP_RIGHT)
+          || Does(A_IDLE_LEFT) || Does(A_IDLE_RIGHT));
+    }
+    return true;
+  }
+
   public final void ComputeResponsiveAction(int key) {
     if (!responsiveCombatReady) {
       responsiveCombatReady = true;
@@ -154,6 +164,9 @@ def modernize(name, s):
       responsiveDraw = false;
       mDirectFire = false;
     }
+    // Never let the legacy fallback charge ammunition during an unsupported
+    // draw or change aim on a blocked shot before the buffer can retry.
+    if (key == 256 && (mHP <= 0 || mCollisionCount == 0)) return;
     if (mHP > 0 && mCollisionCount > 0) {
       boolean left = Does(A_MOVE_LEFT) || Does(A_RUN_LEFT) || Does(A_RUN_STOP_LEFT);
       boolean right = Does(A_MOVE_RIGHT) || Does(A_RUN_RIGHT) || Does(A_RUN_STOP_RIGHT);
@@ -179,6 +192,7 @@ def modernize(name, s):
         if (mCanPushButton && (standLeft || standRight)) {
           ComputeAction(key); return;
         }
+        if (mAmmo <= 0 || Reloading()) return;
         int draw = -1;
         if (left || standLeft || Does(A_HIDE_LEFT)) draw = A_DRAW_WEAPON_LEFT;
         if (right || standRight || Does(A_HIDE_RIGHT)) draw = A_DRAW_WEAPON_RIGHT;
@@ -274,7 +288,8 @@ def modernize(name, s):
           int previousAmmo = mLevel.mPlayer.mAmmo;
           mLevel.mPlayer.ComputeResponsiveAction(actionMask);
           bufferedAction.observe(previousAction != mLevel.mPlayer.getDiagnosticAction()
-              || previousAmmo != mLevel.mPlayer.mAmmo);""")
+              || previousAmmo != mLevel.mPlayer.mAmmo);
+          if (!mLevel.mPlayer.canBufferAction(actionMask)) bufferedAction.cancelPending();""")
         s = patch(s, "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;",
                   "    _keyCurrent = _keyOff = _key = _keyReleased = _keyPressed = 0;\n    bufferedAction.clear();\n    if (mLevel != null && mLevel.mPlayer != null) mLevel.mPlayer.clearUseLatch();")
         # Release+press of the same key may arrive within one dispatch batch.

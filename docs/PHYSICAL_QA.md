@@ -58,3 +58,5 @@ When a needed pickup and a usable terminal overlap, the USE label prioritizes th
 Test quick left/right reversals while walking or running, restart movement while braking, and press directional jump directly from a run. The original jump preparation and recovery animations must still play; airborne and damage recovery cannot be bypassed by repeated direction taps.
 
 Test fire directly from walking/running, crouch and roll while moving, and fire from an already drawn weapon. Confirm an interrupted draw does not remove a round, a completed shot removes exactly one, cooldown prevents repeated instant shots, and hit recovery remains intact.
+
+Tap jump shortly before landing, fire shortly before cooldown ends, and roll shortly before another action finishes. Verify the buffered action starts when available, but expires quickly, is canceled by another command, and never fires after death or an empty-ammo tap.

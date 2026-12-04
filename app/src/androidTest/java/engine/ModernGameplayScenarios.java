@@ -169,6 +169,54 @@ public final class ModernGameplayScenarios {
         p.ComputeResponsiveAction(256);
         check(p.Does(CObjPlayer.A_RECOVERY_RIGHT)&&p.mAmmo==4,"hit recovery still blocks firing");
     }
+    private static void bufferedActionWindows(){
+        CLevel l=fresh();CObjPlayer p=l.mPlayer;retain(l,p);
+        com.dpsmpx.lethalmetal.ActionBuffer b=new com.dpsmpx.lethalmetal.ActionBuffer();
+        feet(p,80,350);p.mCollisionCount=1;
+        p.ComputeResponsiveAction(0);
+        p.SetA(CObjPlayer.A_TARGETING_RIGHT);
+        p.mTimeReload=p.mTimeReloadMax-6;
+        for(int i=0;i<=6;i++){
+            int mask=b.select(i==0?256:0);
+            int prev=p.getDiagnosticAction(),ammo=p.mAmmo;
+            p.ComputeResponsiveAction(mask);
+            b.observe(prev!=p.getDiagnosticAction()||ammo!=p.mAmmo);
+            if(i<6){
+                check(p.mAmmo==5&&p.Does(CObjPlayer.A_TARGETING_RIGHT),"no early shot "+i);
+                p.mTimeReload++;
+            }
+        }
+        check(p.mAmmo==4&&p.Does(CObjPlayer.A_FIRE_RIGHT),"buffered shot at reload completion");
+        check(b.select(0)==0,"shot consumes intent");
+        // No unsupported draw or ammunition charge on the legacy fallback path.
+        p.SetA(CObjPlayer.A_STOP_RIGHT);p.mCollisionCount=0;p.mTimeReload=p.mTimeReloadMax;
+        p.ComputeResponsiveAction(256);
+        check(p.Does(CObjPlayer.A_STOP_RIGHT)&&p.mAmmo==4,"unsupported fire cannot charge");
+        // A short jump pressed while falling can be accepted just after landing.
+        b.clear();p.SetA(CObjPlayer.A_FALL_RIGHT);p.mCollisionCount=0;
+        for(int i=0;i<6;i++){
+            int mask=b.select(i==0?8192:0);
+            int prev=p.getDiagnosticAction();
+            p.ComputeResponsiveAction(mask);
+            b.observe(prev!=p.getDiagnosticAction());
+            check(p.Does(CObjPlayer.A_FALL_RIGHT),"no airborne double jump");
+        }
+        p.SetA(CObjPlayer.A_STOP_RIGHT);p.mCollisionCount=1;
+        int mask=b.select(0),prev=p.getDiagnosticAction();
+        p.ComputeResponsiveAction(mask);b.observe(prev!=p.getDiagnosticAction());
+        check(p.Does(CObjPlayer.A_PREPARE_JUMP_LEFT)&&b.select(0)==0,"buffered jump after landing");
+        // Expiration and a competing movement input must never start a stale action.
+        b.clear();p.SetA(CObjPlayer.A_TARGETING_RIGHT);p.mTimeReload=0;
+        for(int i=0;i<8;i++)p.ComputeResponsiveAction(b.select(i==0?256:0));
+        p.mTimeReload=p.mTimeReloadMax;
+        p.ComputeResponsiveAction(b.select(0));
+        check(p.mAmmo==4,"expired shot not replayed");
+        b.clear();b.select(256);b.select(32);check(b.select(0)==0,"movement cancels shot");
+        p.mAmmo=0;
+        check(!p.canBufferAction(256),"empty inventory cancels fire");
+        p.SetHP(0);
+        check(!p.canBufferAction(8192)&&!p.canBufferAction(64),"dead player cancels pending action");
+    }
     public static void run()throws Exception{
         Options saved=OptionsStore.getInstance().loadGameOptions();
         File dir=new File(RuntimeBridge.context.getFilesDir(),"qa-session");
@@ -253,6 +301,8 @@ public final class ModernGameplayScenarios {
             out.println("ground_direction_and_running_jump=pass");
             responsiveCombat();
             out.println("responsive_combat_and_ammo_accounting=pass");
+            bufferedActionWindows();
+            out.println("buffered_reload_landing_and_roll=pass");
             out.println("contextual_use_and_release_repress=pass");
             out.println("result=pass");check(!out.checkError(),"modern QA report");
         }finally{OptionsStore.getInstance().saveGameOptions(saved);}
