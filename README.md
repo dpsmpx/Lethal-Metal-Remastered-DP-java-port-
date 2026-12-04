@@ -11,3 +11,6 @@ Original authors: Stefan Dicu (engine/tools), Bogdan Hodorog (build/programming)
 Code: GPL-3.0; original graphics and audio: CC BY-NC-SA 4.0, per upstream README. No commercial distribution of original assets. Preserve authorship, notices, license texts and corresponding source. This is not an official release by the original authors.
 
 Status: initial restoration, not yet a playable verified Android release.
+
+## Physical-device QA
+Before release, run the [manual Android device checklist](docs/PHYSICAL_QA.md). The optional ADB evidence tool records observations locally without resetting saves or installing APKs.

@@ -1,0 +1,39 @@
+# Physical Android device release QA
+
+The API 30 CI emulator runs with audio disabled. Its success is not proof of actual sound quality, touch ergonomics, long-session behavior or complete level playability. The following checklist is a manual release gate.
+
+## Preparation
+
+- Use a dedicated test device or preserve existing saves yourself. Do not clear application data merely to run this checklist.
+- Obtain the signed APK and SHA256SUMS.txt from a successful main-branch CI run. Verify the checksum and APK signature before installing. The supplied tool does not install or uninstall anything.
+- Install the intended candidate, connect an authorized ADB device and keep the game accessible. Use Python 3 and Android platform tools on the host. A device/emulator must already be connected; physical tests must actually be performed on hardware.
+- Record the originating commit and CI run when sharing the report. An optional local APK hash is not proof of installed binary identity.
+
+```sh
+python3 tools/physical_qa.py --output physical-qa-run1 --apk lethal-metal-release.apk
+```
+
+Add `--serial DEVICE_SERIAL` if several devices are connected. Add `--screenshots` to opt in to individual local screenshots after each case. Confirm that only the game is visible before accepting each capture. Device serial, full system logs and account data are not collected. Notes and screenshots can still contain private information: inspect locally before sharing.
+
+## Required observations
+
+| Case | Expected result |
+|---|---|
+| Boot | Original splash/menu appear without crash or retained hardware-era pauses. |
+| Layout | Portrait original aspect ratio and every numeric/soft key are usable. |
+| Menus | Help, credits, settings, pause, exit and relaunch work. |
+| Input | Held keys, rapid taps, drag-out release, jumps, rolls and fire remain responsive; no stuck key. |
+| Sound | Original author WAV is audible when enabled, silent when disabled or after leaving. Actual Nokia synthesizer timbre is not asserted. |
+| Lifecycle | Ten background/resume cycles during gameplay; no stuck input, duplicate worker or lost responsiveness. |
+| Persistence | Reach an actual checkpoint, exit/relaunch and Continue; verify position and sound setting. |
+| Obstacle | First obstacle crossed alive with real keypad input. |
+| Finish | Original finish screen reached without injected state or altered assets. |
+| Performance | At least ten minutes of actual play, no unexpected freezes, crashes, artifacts or abnormal heat. |
+
+Mark pass only for a directly observed successful result. A failed or skipped item does not meet the release gate. In particular, route search success on a fixed clock does not prove a human can reproduce the route through Android touch input. Provide precise reproduction steps for failures.
+
+The tool saves a local JSON report after each answer; interruption preserves completed cases. Exit codes: 0 all cases passed, 1 at least one failure, 2 incomplete. It does not certify the physical nature of a device or automatically determine gameplay success.
+
+Offline tests: `python3 tools/tests/test_physical_qa.py`.
+
+No physical results are claimed until reports from actual devices are reviewed.
