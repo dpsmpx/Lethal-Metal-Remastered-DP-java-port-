@@ -86,6 +86,10 @@ for p in java.rglob("*.java"):
         # Limit the decoder to its own chunk, never the following archive entry.
         s, n = re.subn(r"com\.dpsmpx\.lethalmetal\.RuntimeBridge\.open\(CDataFile\.getInstance\(\)\.getFileName\((_\w+)\)\);\s*lIs\.skip\(CDataFile\.getInstance\(\)\.GetLocation\(\1\)\);", r"CDataFile.getInstance().openEntry(\1);", s)
         assert n == 1, p.name
+    if p.name == "CObjBase.java":
+        old = "  protected int mCurrentAction;"
+        assert old in s
+        s = s.replace(old, old + "\n  public final int getDiagnosticAction() { return mCurrentAction; }")
     if p.name == "GameScreen.java":
         # Start only after initialization; keep the original simulation at 17 ticks/s.
         assert "jbInit();" in s and "mScreenHeight = getHeight();" in s
@@ -130,6 +134,8 @@ for p in java.rglob("*.java"):
   public boolean hasLoadedPlayer() { return mLevel != null && mLevel.mPlayer != null; }""")
         s = s.replace("  public int getPublishedScreen() { return publishedScreen; }", """  private volatile long publishedPosition = Long.MIN_VALUE;
   private volatile int publishedStats = -1;
+  private volatile int publishedAction = -1;
+  public int getPublishedAction() { return publishedAction; }
   public long getPublishedPosition() { return publishedPosition; }
   public int getPublishedStats() { return publishedStats; }
   public int getPublishedScreen() { return publishedScreen; }""")
@@ -137,9 +143,11 @@ for p in java.rglob("*.java"):
       if (mLevel != null && mLevel.mPlayer != null) {
         publishedPosition = ((long)mLevel.mPlayer.GetMidX() << 32) | (mLevel.mPlayer.GetMidY() & 0xffffffffL);
         publishedStats = (mLevel.mPlayer.GetHP() << 16) | (mLevel.mPlayer.mAmmo & 0xffff);
+        publishedAction = mLevel.mPlayer.getDiagnosticAction();
       } else {
         publishedPosition = Long.MIN_VALUE;
         publishedStats = -1;
+        publishedAction = -1;
       }
       publishedScreen = mCurrentScreen;""")
         # Screen changes must not inherit held keys (notably FIRE into an end screen).

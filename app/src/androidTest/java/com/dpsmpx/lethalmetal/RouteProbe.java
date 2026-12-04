@@ -45,17 +45,56 @@ final class RouteProbe {
         check(game.getPublishedPosition()!=Long.MIN_VALUE,"route position");
         check(x(game)<80&&y(game)>300,"route begins in original lower corridor");
         int startX=x(game),maxX=startX,minY=y(game),stage=0,stalls=0;
+        int obstacleAttempts=0;boolean obstaclePassed=false;
         boolean moved=false,finished=false;
         String status="budget_exhausted";
         try(PrintWriter out=new PrintWriter(new File(dir,"route.csv"),"UTF-8");
             PrintWriter summary=new PrintWriter(new File(dir,"route-summary.txt"),"UTF-8")){
-            out.println("elapsed_ms,stage,key,frame,screen,x,y,hp,ammo");
+            out.println("elapsed_ms,stage,key,frame,screen,x,y,hp,ammo,action");
             SessionReplay.record(out,game,"spawn",0);
             SessionReplay.shot(ins,dir,"route-start.png");
+            // The previous run stopped at x=184 before the tile at x=192,y=352.
+            int[] launchX={156,168,144,176};
+            for(int attempt=0;attempt<launchX.length&&!obstaclePassed;attempt++){
+                if(!normalize(ins,activity,game))break;
+                int goal=launchX[attempt];
+                for(int n=0;n<12&&normalize(ins,activity,game)&&Math.abs(x(game)-goal)>8;n++){
+                    hold(ins,activity,game,x(game)<goal?54:52,Math.min(16,Math.max(4,Math.abs(x(game)-goal)/2)));
+                    SessionReplay.record(out,game,"approach_"+attempt,0);
+                    maxX=Math.max(maxX,x(game));minY=Math.min(minY,y(game));
+                    if(x(game)>207){obstaclePassed=true;break;}
+                }
+                if(obstaclePassed||!normalize(ins,activity,game))break;
+                SessionReplay.frames(game,12);
+                SessionReplay.record(out,game,"settled_"+attempt,0);
+                if(!normalize(ins,activity,game))break;
+                obstacleAttempts++;
+                long down=SystemClock.uptimeMillis();
+                SessionReplay.event(ins,activity,51,MotionEvent.ACTION_DOWN,down);
+                try{
+                    for(int j=0;j<8;j++){
+                        SessionReplay.frames(game,4);
+                        SessionReplay.record(out,game,"jump_"+attempt,51);
+                        maxX=Math.max(maxX,x(game));minY=Math.min(minY,y(game));
+                        if(x(game)>207){obstaclePassed=true;break;}
+                        if(game.getPublishedScreen()!=GameScreen.GS_GAME)break;
+                    }
+                }finally{SessionReplay.event(ins,activity,51,MotionEvent.ACTION_UP,down);}
+                SessionReplay.frames(game,4);
+                if(normalize(ins,activity,game)&&!obstaclePassed){
+                    hold(ins,activity,game,54,18);
+                    SessionReplay.record(out,game,"edge_climb_"+attempt,54);
+                    maxX=Math.max(maxX,x(game));minY=Math.min(minY,y(game));
+                    obstaclePassed=x(game)>207;
+                }
+                SessionReplay.shot(ins,dir,"route-jump-"+attempt+".png");
+            }
+            moved=maxX>=startX+8;
+            if(obstaclePassed)stage=1;
             // First terminal at (349,340), lift 2 at (304,271).
             // Subsequent waypoints are explicitly exploratory, not a proven walkthrough.
             int[][] targets={{130,340},{285,340},{349,340},{316,340},{316,270},{354,240},{354,190},{298,129},{335,32}};
-            for(int step=0;step<48;step++){
+            for(int step=0;step<32&&obstaclePassed;step++){
                 if(game.getPublishedScreen()==GameScreen.GS_ENDLEVEL){finished=true;status="finish";break;}
                 if(!normalize(ins,activity,game)){status="screen_"+game.getPublishedScreen();break;}
                 int px=x(game),py=y(game);
@@ -82,12 +121,15 @@ final class RouteProbe {
                 if(step%12==11)SessionReplay.shot(ins,dir,"route-step-"+(step+1)+".png");
             }
             if(game.getPublishedScreen()==GameScreen.GS_ENDLEVEL){finished=true;status="finish";}
+            else if(!obstaclePassed)status="first_obstacle_not_cleared";
             SessionReplay.record(out,game,"end",0);
             SessionReplay.shot(ins,dir,"route-end.png");
             summary.println("status="+status);
             summary.println("waypoints_reached="+stage+"/"+targets.length);
             summary.println("max_x="+maxX);
             summary.println("min_y="+minY);
+            summary.println("obstacle_attempts="+obstacleAttempts);
+            summary.println("obstacle_passed="+obstaclePassed);
             summary.println("finish="+finished);
             summary.println("movement="+moved);
             out.flush();summary.flush();
