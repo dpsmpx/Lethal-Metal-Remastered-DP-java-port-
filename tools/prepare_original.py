@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Materialize the pinned, unmodified game plus explicit Android adaptations."""
-import pathlib, shutil, subprocess, sys
+import pathlib, shutil, subprocess, sys, re
 root = pathlib.Path(__file__).resolve().parents[1]
 src = root / ".upstream"
 revision = "e0483c7ef81c8a95fff1822264e0d335c79ab365"
@@ -22,9 +22,13 @@ for name in ("01.data", "02.data", "03.data", "04.data", "map1.map", "tid4.dat16
 for name in ("LICENSE-GPL3", "LICENSE-CC-BY-NC-SA.txt", "README.md"):
     shutil.copyfile(src / name, assets / ("UPSTREAM-" + name))
 shutil.copyfile(src / "data/Nokia3510i/sounds/theme1.mid", assets / "theme1.mid")
+removed_gc = 0
 for p in java.rglob("*.java"):
     s = p.read_bytes().decode("latin-1")
     s = s.replace("getClass().getResourceAsStream(", "com.dpsmpx.lethalmetal.RuntimeBridge.open(")
+    # Explicit garbage collection was a memory workaround on Nokia 3510i.
+    s, count = re.subn(r"(?m)^[ \t]*System\.gc\(\);[ \t]*\r?\n", "", s)
+    removed_gc += count
     if p.name == "GameScreen.java":
         # Start only after initialization; keep the original simulation at 17 ticks/s.
         assert "jbInit();" in s and "mScreenHeight = getHeight();" in s
@@ -32,15 +36,22 @@ for p in java.rglob("*.java"):
         s = s.replace("mScreenHeight = getHeight();", "mScreenHeight = getHeight();\n      jbInit();")
         s = s.replace("private boolean mRunning;", "private volatile boolean mRunning;")
         s = s.replace("      Thread.yield();", "      com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);")
-        s = s.replace("      mOldTime = System.currentTimeMillis();", "      while (!com.dpsmpx.lethalmetal.RuntimeBridge.isActive() && isRunning()) com.dpsmpx.lethalmetal.RuntimeBridge.sleep(25);\n      if (!isRunning()) break;\n      dispatchKeys();\n      mOldTime = android.os.SystemClock.elapsedRealtime();")
+        s = s.replace("      mOldTime = System.currentTimeMillis();", "      if (!com.dpsmpx.lethalmetal.RuntimeBridge.awaitActive(this::isRunning)) break;\n      long tickStart = System.nanoTime();\n      dispatchKeys();")
         old_wait = "while ((System.currentTimeMillis() - mOldTime) < 1000 / 17)\n      {\n        com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);\n      }"
         assert old_wait in s
-        s = s.replace(old_wait, "com.dpsmpx.lethalmetal.RuntimeBridge.sleep(Math.max(0, 1000 / 17 - (android.os.SystemClock.elapsedRealtime() - mOldTime)));")
+        s = s.replace(old_wait, "com.dpsmpx.lethalmetal.TickPacer.finishTick(tickStart);")
+        s = s.replace("      com.dpsmpx.lethalmetal.RuntimeBridge.sleep(1);\n", "")
+        # Short brand screens, no hardware-era input blackout; retain story reading time.
+        assert s.count("if (mFrames >= 100)") == 2
+        s = s.replace("if (mFrames >= 100)", "if (mFrames >= 12)")
+        s = s.replace("_flush = 6;", "_flush = 0;")
+        s = s.replace("if (lEnter && mFrames > 10)", "if (lEnter)")
         s = s.replace("private volatile boolean mRunning;", "private volatile boolean mRunning;\n  private Thread worker;")
         s = s.replace("new Thread(this).start();", 'worker = new Thread(this, "LethalMetal-17Hz"); worker.start();')
         s = s.replace("    if (mInstance == null)", "    if (mInstance != null && !mInstance.isRunning()) { if (!mInstance.shutdown()) throw new IllegalStateException(\"Previous game worker still stopping\"); mInstance = null; }\n    if (mInstance == null)", 1)
         s = s.replace("  public void setText(String _text)", """  public boolean shutdown() {
     setRunning(false);
+    com.dpsmpx.lethalmetal.RuntimeBridge.wakeWorker();
     if (worker != null && worker != Thread.currentThread()) {
       try { worker.join(750); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
@@ -179,4 +190,6 @@ for p in java.rglob("*.java"):
   }
 """ + s[end:]
     p.write_text(s, encoding="utf-8")
+assert removed_gc == 23, f"Unexpected upstream GC count: {removed_gc}"
+print("Removed", removed_gc, "explicit GC calls")
 print("Prepared", len(list(java.rglob("*.java"))), "original Java files and", len(list(assets.iterdir())), "assets")

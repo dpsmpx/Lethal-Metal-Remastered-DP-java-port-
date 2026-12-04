@@ -78,7 +78,10 @@ final class GameplaySmoke {
         try{
             check(RuntimeBridge.screen instanceof GameScreen,"legacy screen not attached");
             GameScreen game=(GameScreen)RuntimeBridge.screen;
-            screen(game,GameScreen.GS_MAIN_MENU);waitFrames(game,8);
+            long bootStart=SystemClock.elapsedRealtime();
+            screen(game,GameScreen.GS_MAIN_MENU);
+            check(SystemClock.elapsedRealtime()-bootStart<6000,"startup must not retain old splash delays");
+            waitFrames(game,8);
             verifyLayout(instrumentation,activity);
             // Options, help and credits via the original menu state machine.
             tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,56);tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_OPTIONS_MENU);

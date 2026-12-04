@@ -35,9 +35,10 @@ jobs:
         run: |
           python3 tools/verify_original.py
           mkdir -p "$RUNNER_TEMP/host-tests"
-          javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java app/src/main/java/com/nokia/mid/ui/PixelRaster.java tools/tests/InputBufferTest.java tools/tests/PixelRasterTest.java
+          javac -d "$RUNNER_TEMP/host-tests" app/src/main/java/com/dpsmpx/lethalmetal/InputBuffer.java app/src/main/java/com/nokia/mid/ui/PixelRaster.java tools/tests/InputBufferTest.java tools/tests/PixelRasterTest.java app/src/main/java/com/dpsmpx/lethalmetal/TickPacer.java tools/tests/TickPacerTest.java
           java -cp "$RUNNER_TEMP/host-tests" InputBufferTest
           java -cp "$RUNNER_TEMP/host-tests" PixelRasterTest
+          java -cp "$RUNNER_TEMP/host-tests" TickPacerTest
       - run: gradle --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest
       - name: Enable KVM for Android runtime QA
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
