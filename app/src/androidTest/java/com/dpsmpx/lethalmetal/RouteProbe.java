@@ -54,12 +54,12 @@ final class RouteProbe {
             SessionReplay.record(out,game,"spawn",0);
             SessionReplay.shot(ins,dir,"route-start.png");
             // The previous run stopped at x=184 before the tile at x=192,y=352.
-            int[] launchX={156,168,144,176};
+            int[] launchX={176,168,156,144};
             for(int attempt=0;attempt<launchX.length&&!obstaclePassed;attempt++){
                 if(!normalize(ins,activity,game))break;
                 int goal=launchX[attempt];
                 for(int n=0;n<12&&normalize(ins,activity,game)&&Math.abs(x(game)-goal)>8;n++){
-                    hold(ins,activity,game,x(game)<goal?54:52,Math.min(16,Math.max(4,Math.abs(x(game)-goal)/2)));
+                    hold(ins,activity,game,x(game)<goal?54:52,Math.min(8,Math.max(2,Math.abs(x(game)-goal)/5)));
                     SessionReplay.record(out,game,"approach_"+attempt,0);
                     maxX=Math.max(maxX,x(game));minY=Math.min(minY,y(game));
                     if(x(game)>207){obstaclePassed=true;break;}
@@ -69,6 +69,16 @@ final class RouteProbe {
                 SessionReplay.record(out,game,"settled_"+attempt,0);
                 if(!normalize(ins,activity,game))break;
                 obstacleAttempts++;
+                // Face right and ready the weapon before exposing the player to the shooter.
+                // The original weapon state machine handles drawing/reload/ammo.
+                if((game.getPublishedAction()==1||game.getPublishedAction()==77)&&x(game)<192)
+                    hold(ins,activity,game,54,1);
+                if(normalize(ins,activity,game)&&x(game)>=145&&x(game)<=192){
+                    hold(ins,activity,game,53,8);
+                    SessionReplay.record(out,game,"cover_fire_"+attempt,53);
+                    SessionReplay.frames(game,6);
+                }
+                if(!normalize(ins,activity,game))break;
                 long down=SystemClock.uptimeMillis();
                 SessionReplay.event(ins,activity,51,MotionEvent.ACTION_DOWN,down);
                 try{
@@ -80,7 +90,12 @@ final class RouteProbe {
                         if(game.getPublishedScreen()!=GameScreen.GS_GAME)break;
                     }
                 }finally{SessionReplay.event(ins,activity,51,MotionEvent.ACTION_UP,down);}
-                SessionReplay.frames(game,4);
+                // Do not immediately rush into the enemy on the far side.
+                SessionReplay.frames(game,2);
+                if(obstaclePassed&&normalize(ins,activity,game)){
+                    hold(ins,activity,game,53,12);
+                    SessionReplay.record(out,game,"after_jump_fire_"+attempt,53);
+                }
                 if(normalize(ins,activity,game)&&!obstaclePassed){
                     hold(ins,activity,game,54,18);
                     SessionReplay.record(out,game,"edge_climb_"+attempt,54);
@@ -106,7 +121,8 @@ final class RouteProbe {
                 }
                 int tx=targets[stage][0],ty=targets[stage][1];
                 int key,ticks;
-                if(stage==3&&stalls==0){key=53;ticks=2;}
+                if(stage==1&&px>=208&&px<252&&((game.getPublishedStats()&65535)>0)&&step%3==0){key=53;ticks=10;}
+                else if(stage==3&&stalls==0){key=53;ticks=2;}
                 else if(stage==4&&Math.abs(px-tx)<=24){key=50;ticks=12;}
                 else if(Math.abs(px-tx)<=12&&py>ty+16){key=50;ticks=10;}
                 else if(stalls>=3){key=px<=tx?51:49;ticks=10;}
@@ -122,6 +138,7 @@ final class RouteProbe {
             }
             if(game.getPublishedScreen()==GameScreen.GS_ENDLEVEL){finished=true;status="finish";}
             else if(!obstaclePassed)status="first_obstacle_not_cleared";
+            else if(game.getPublishedScreen()==GameScreen.GS_ENDGAME_DEATH)status="death_after_obstacle";
             SessionReplay.record(out,game,"end",0);
             SessionReplay.shot(ins,dir,"route-end.png");
             summary.println("status="+status);
@@ -130,6 +147,8 @@ final class RouteProbe {
             summary.println("min_y="+minY);
             summary.println("obstacle_attempts="+obstacleAttempts);
             summary.println("obstacle_passed="+obstaclePassed);
+            summary.println("end_hp="+(game.getPublishedStats()>>16));
+            summary.println("end_ammo="+(game.getPublishedStats()&65535));
             summary.println("finish="+finished);
             summary.println("movement="+moved);
             out.flush();summary.flush();
