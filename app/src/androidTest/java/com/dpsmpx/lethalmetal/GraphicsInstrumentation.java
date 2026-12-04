@@ -49,7 +49,7 @@ public final class GraphicsInstrumentation extends Instrumentation {
             SaveRecoveryScenarios.run();
             ReferenceParityScenarios.run();
             ReferenceMenuScenarios.run();
-            DeterministicRouteScenarios.run();
+            engine.ModernGameplayScenarios.run();
             GameplaySmoke.run(this);
             LifecycleScenarios.run(this);
             result.putString("stream","PASS: software Canvas, clipping, alpha, scaling, original sprite and font; engine scenarios; RMS checkpoint; real Activity boot, menus, original map and pause/resume\n");

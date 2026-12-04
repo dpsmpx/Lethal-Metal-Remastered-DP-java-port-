@@ -1,0 +1,90 @@
+package engine;
+
+import settings.Options;
+import settings.OptionsStore;
+import java.io.File;
+import java.io.PrintWriter;
+import com.dpsmpx.lethalmetal.RuntimeBridge;
+
+/** Isolated local fixtures, never a route or an automatic walkthrough. */
+public final class ModernGameplayScenarios {
+    private static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
+    private static CLevel fresh(){
+        OptionsStore.getInstance().saveGameOptions(new Options(0,0,(byte)1,true,(byte)0));
+        CLevel l=new CLevel(96,65);l.ReadMap();return l;
+    }
+    private static CObjPowerUp pickup(CLevel l,int type){
+        for(Object o:l.mObjectManager.mObjects)
+            if(o instanceof CObjPowerUp&&((CObjPowerUp)o).GetType()==type)return (CObjPowerUp)o;
+        throw new AssertionError("pickup");
+    }
+    private static void feet(CObjPlayer p,int x,int y){
+        p.SetA(CObjPlayer.A_STOP_RIGHT);
+        p.mRealX=x;p.mRealY=y-p.GetHeight();p.GetBB();
+    }
+    private static void beside(CObjPlayer p,CObjBase item,int gap){
+        feet(p,item.mBB.mLeft-p.GetWidth()-gap,item.mBB.mBottom);
+    }
+    private static void use(CObjPlayer p){p.ComputeAction(0);p.ComputeAction(1024);}
+    private static int arrive(CObjTouchElevator lift,int action,CObjPlayer passenger){
+        for(int t=1;t<=90;t++){
+            lift.Update();
+            if(passenger!=null){
+                lift.ManageObjCollision(passenger);
+                check(Math.abs(passenger.mBB.mBottom-lift.mBB.mTop)<=2,"passenger stays supported");
+            }
+            if(lift.Does(action))return t;
+        }
+        throw new AssertionError("lift did not arrive "+lift.GetId());
+    }
+    public static void run()throws Exception{
+        Options saved=OptionsStore.getInstance().loadGameOptions();
+        File dir=new File(RuntimeBridge.context.getFilesDir(),"qa-session");
+        check(dir.isDirectory()||dir.mkdirs(),"modern QA directory");
+        try(PrintWriter out=new PrintWriter(new File(dir,"modern-gameplay.txt"),"UTF-8")){
+            CLevel l=fresh();CObjPlayer p=l.mPlayer;
+            CObjPowerUp hp=pickup(l,CObjPowerUp.POWER_HEALTH);
+            beside(p,hp,2);p.ManageObjCollision(hp);
+            check(!hp.GetTerminated()&&p.GetHP()==3,"full health preserves item");
+            p.SetHP(2);p.ManageObjCollision(hp);
+            check(hp.GetTerminated()&&p.GetHP()==3,"automatic nearby health");
+            CObjPowerUp ammo=pickup(l,CObjPowerUp.POWER_AMMO);
+            p.mAmmo=1;beside(p,ammo,30);use(p);
+            check(!ammo.GetTerminated()&&p.mAmmo==1,"no remote pickup");
+            beside(p,ammo,5);use(p);
+            check(ammo.GetTerminated()&&p.mAmmo==2,"USE nearby ammo");
+            p.ManageObjCollision(ammo);check(p.mAmmo==2,"cannot collect twice");
+            out.println("pickup_auto_and_use=pass");out.flush();
+            for(int id=2;id<=5;id++){
+                l=fresh();p=l.mPlayer;
+                CObjTouchElevator lift=l.mObjectManager.GetElevator(id);
+                int x1=lift.mBB.mLeft,y1=lift.mBB.mTop;
+                CObjButton button=null;
+                for(Object o:l.mObjectManager.mObjects)if(o instanceof CObjButton&&
+                    ((CObjButton)o).getLinkedElevatorId()==id){button=(CObjButton)o;break;}
+                check(button!=null,"linked terminal");
+                beside(p,button,2);use(p);
+                check(lift.Does(CObjElevator.A_MOVE_TO2),"USE activates terminal "+id);
+                int outward=arrive(lift,CObjElevator.A_WAIT_IN2,null);
+                int x2=lift.mBB.mLeft,y2=lift.mBB.mTop;
+                feet(p,x2,y2+1);
+                for(int i=0;i<12;i++){
+                    lift.Update();lift.ManageObjCollision(p);
+                    check(lift.Does(CObjElevator.A_WAIT_IN2),"boarding does not auto-depart");
+                }
+                use(p);check(lift.Does(CObjElevator.A_MOVE_TO1),"return from endpoint 2");
+                int back=arrive(lift,CObjElevator.A_WAIT_IN1,p);
+                check(lift.mBB.mLeft==x1&&lift.mBB.mTop==y1,"original endpoint restored");
+                // Held USE must not trigger another departure upon arrival.
+                p.ComputeAction(1024);check(lift.Does(CObjElevator.A_WAIT_IN1),"held USE does not bounce");
+                use(p);check(lift.Does(CObjElevator.A_MOVE_TO2),"ride from endpoint 1");
+                arrive(lift,CObjElevator.A_WAIT_IN2,p);
+                feet(p,x1,y1+1);use(p);
+                check(lift.Does(CObjElevator.A_MOVE_TO1),"recall from other endpoint");
+                arrive(lift,CObjElevator.A_WAIT_IN1,null);
+                out.println("lift_"+id+"=pass,out_ticks="+outward+",return_ticks="+back);out.flush();
+            }
+            out.println("result=pass");check(!out.checkError(),"modern QA report");
+        }finally{OptionsStore.getInstance().saveGameOptions(saved);}
+    }
+}

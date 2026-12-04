@@ -32,12 +32,12 @@ final class RuntimeTimingScenarios {
             out.println("startup,"+bootMs+",ms");
             awaitFrame(game,game.getFrameCount()+1,1000);
             long count=game.getFrameCount(),start=SystemClock.elapsedRealtimeNanos();
-            awaitFrame(game,count+34,5000);
+            awaitFrame(game,count+60,5000);
             long elapsed=SystemClock.elapsedRealtimeNanos()-start,delta=game.getFrameCount()-count;
             double hz=delta*1e9/elapsed;
             out.println("menu_tick_rate,"+hz+",Hz");out.flush();
             // The broad lower bound tolerates CI load. The upper bound detects runaway simulation.
-            check(hz>=12&&hz<=18.5,"menu tick rate "+hz);
+            check(hz>=22&&hz<=32.5,"menu tick rate "+hz);
 
             // Exercise the runtime gate directly (not a claim of OS process-death coverage).
             RuntimeBridge.setActive(false);
@@ -63,6 +63,7 @@ final class RuntimeTimingScenarios {
             check(game.getPublishedScreen()==GameScreen.GS_OPTIONS_MENU,"immediate options entry");
             long entered=game.getFrameCount();
             out.println("options_entry,"+(entered-before)+",frames");
+            check(entered-before<=4,"menu input latency exceeds four ticks");
             tap(ins,activity,56);awaitFrame(game,game.getFrameCount()+3,1500);
             tap(ins,activity,53);
             end=SystemClock.elapsedRealtime()+1000;

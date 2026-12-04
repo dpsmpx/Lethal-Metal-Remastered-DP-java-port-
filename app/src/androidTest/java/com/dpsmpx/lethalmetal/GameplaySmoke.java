@@ -102,12 +102,14 @@ final class GameplaySmoke {
             tap(instrumentation,activity,game,53);screen(game,GameScreen.GS_GAME);
             // Exercise real map triggers while the game worker is quiescent.
             StoryScenarios.run(instrumentation,activity,game);
-            SessionReplay.run(instrumentation,activity,game);
-            // Exercise original input and frame updates; no claim of exhaustive physics parity.
-            tap(instrumentation,activity,game,54);tap(instrumentation,activity,game,49);tap(instrumentation,activity,game,53);tap(instrumentation,activity,game,48);
+            // Brief local input smoke only: no route search or automated playthrough.
+            long startPosition=game.getPublishedPosition();
+            long down=SystemClock.uptimeMillis();
+            SessionReplay.event(instrumentation,activity,54,android.view.MotionEvent.ACTION_DOWN,down);
+            try{waitFrames(game,8);}
+            finally{SessionReplay.event(instrumentation,activity,54,android.view.MotionEvent.ACTION_UP,down);}
+            check(game.getPublishedPosition()!=startPosition,"short local movement");
             check(game.isRunning(),"game stopped on input");
-            waitFrames(game,5);
-            RouteProbe.run(instrumentation,activity,game);
             System.out.println("PASS: checkpoint, boot, options, help, credits, new game, pause/resume and input");
         }finally{
             instrumentation.runOnMainSync(activity::finish);

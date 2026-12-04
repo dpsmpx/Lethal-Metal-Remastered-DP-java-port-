@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Materialize the pinned, unmodified game plus explicit Android adaptations."""
 import pathlib, shutil, subprocess, sys, re, hashlib, json
+from modernize_gameplay import modernize
 root = pathlib.Path(__file__).resolve().parents[1]
 src = root / ".upstream"
 revision = "e0483c7ef81c8a95fff1822264e0d335c79ab365"
@@ -295,6 +296,7 @@ for p in java.rglob("*.java"):
     return result;
   }
 """ + s[end:]
+    s = modernize(p.name, s)
     p.write_text(s, encoding="utf-8")
 assert removed_gc == 23, f"Unexpected upstream GC count: {removed_gc}"
 print("Removed", removed_gc, "explicit GC calls")

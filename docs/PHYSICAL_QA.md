@@ -42,3 +42,6 @@ For audio, also start the original theme while another media app is playing, and
 
 ### Navigation investigation
 The synchronous route documented in Phase 1 reaches the real checkpoint, calls three original lifts and arrives at the upper-left ledge. This is not yet a full real-time keypad walkthrough. For manual testing, key 5 fires or activates terminals when the original player is in a suitable standing action; firing while falling/recovering is ignored by the original state machine. Do not infer a defect solely from the absence of a shot in those states.
+
+## Modern controls (supersedes historical walkthrough notes)
+Key 0 is now explicit USE. Health/ammunition collect automatically when not full, or by pressing 0 near an item. Call lifts with 0 near the terminal or near the opposite stop; step onto a stationary platform and press 0 to depart in either direction. A held key does not repeat departure. Manually test all four original lifts, especially the third, at both ends. Test quick jump/fire taps and responsiveness at 30 Hz. No automatic playthrough required.

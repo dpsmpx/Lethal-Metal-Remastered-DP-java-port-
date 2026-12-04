@@ -20,6 +20,7 @@ tasks.register('prepareOriginal', Exec) {
     commandLine 'python3', 'tools/prepare_original.py', project.layout.buildDirectory.dir('generated/original').get().asFile.absolutePath
     inputs.dir rootProject.file('.upstream')
     inputs.file rootProject.file('tools/prepare_original.py')
+    inputs.file rootProject.file('tools/modernize_gameplay.py')
     outputs.dir layout.buildDirectory.dir('generated/original')
 }
 tasks.named('preBuild').configure { dependsOn 'prepareOriginal' }

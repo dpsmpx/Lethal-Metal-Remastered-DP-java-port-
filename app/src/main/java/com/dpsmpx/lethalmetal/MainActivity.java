@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         row3(keypad, "1","JUMP ◀",49, "2","UP / COVER",50, "3","JUMP ▶",51);
         row3(keypad, "4","◀ LEFT",52, "5","FIRE / OK",53, "6","RIGHT ▶",54);
         row3(keypad, "7","ROLL ◀",55, "8","DOWN / CROUCH",56, "9","ROLL ▶",57);
-        row3(keypad, "*","",42, "0","USE",48, "#","",35);
+        row3(keypad, "*","",42, "0","USE / LIFT",48, "#","",35);
         setContentView(layout);layout.requestApplyInsets();
         if (!(RuntimeBridge.screen instanceof ui.GameScreen) || !((ui.GameScreen)RuntimeBridge.screen).isRunning()) {
             midlet=new main.MainMIDlet();
