@@ -254,8 +254,15 @@ public final class ModernGameplayScenarios {
                 beside(p,button,2);
                 use(p);
                 check(lift.Does(CObjElevator.A_WAIT_IN1),"0 must not call lift");
+                // The original terminal requires box contact, not the former
+                // key-0 proximity radius. Center the player on the actual button.
+                feet(p,button.GetMidX()-p.GetWidth()/2,button.mBB.mBottom);
+                check(p.BBCollision(button.mBB),"terminal contact fixture "+id);
                 p.ManageObjCollision(button);
+                check(p.mCanPushButton,"original terminal contact "+id);
                 p.ComputeAction(256);
+                check(p.Does(CObjPlayer.A_USING_RIGHT),"original use animation "+id);
+                check(p.BBCollision(button.mBB),"use animation retains contact "+id);
                 p.ManageObjCollision(button);
                 check(lift.Does(CObjElevator.A_MOVE_TO2),"original 5 terminal activation "+id);
                 int outward=arrive(lift,CObjElevator.A_WAIT_IN2,null);

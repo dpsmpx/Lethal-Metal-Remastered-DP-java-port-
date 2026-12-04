@@ -13,10 +13,20 @@ public final class GameAudio {
     private static final HashMap<String,Integer> ids=new HashMap<>();
     private static final HashSet<Integer> ready=new HashSet<>();
     private static boolean playing;
+    private static boolean effectsPaused;
     private GameAudio(){}
     public static synchronized void sync(boolean enabled,boolean game){
         if(!enabled||!game||!RuntimeBridge.isActive()){if(playing)stop();return;}
-        if(playing)return;
+        if(playing){
+            if(effects!=null&&music!=null){
+                boolean pause=!music.hasFocus();
+                if(pause!=effectsPaused){
+                    effectsPaused=pause;
+                    if(pause)effects.autoPause();else effects.autoResume();
+                }
+            }
+            return;
+        }
         playing=true;
         music=Sound.gameMusic();music.setGain(100);music.play(0);
         try{
@@ -34,12 +44,12 @@ public final class GameAudio {
         }catch(Exception e){android.util.Log.w("LethalMetal","Effects setup failed",e);}
     }
     public static synchronized void effect(String name){
-        if(!playing||!RuntimeBridge.isActive()||music==null||music.getState()!=Sound.SOUND_PLAYING||effects==null)return;
+        if(!playing||!RuntimeBridge.isActive()||music==null||!music.hasFocus()||effects==null)return;
         Integer id=ids.get(name);
         if(id!=null&&ready.contains(id))effects.play(id,.65f,.65f,1,0,1);
     }
     public static synchronized void stop(){
-        playing=false;
+        playing=false;effectsPaused=false;
         if(music!=null){music.stop();music=null;}
         if(effects!=null){effects.release();effects=null;}
         ids.clear();ready.clear();

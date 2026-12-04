@@ -57,6 +57,19 @@ final class AudioFocusScenarios {
                     last.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
                     check(other.getState()==Sound.SOUND_STOPPED,"stale gain ignored");
                 }else check(listener(other)==null,"second focus denial cleanup");
+                Sound music=Sound.gameMusic();
+                try{
+                    music.play(0);
+                    if(music.hasFocus()){
+                        AudioManager.OnAudioFocusChangeListener callback=listener(music);
+                        callback.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+                        check(!music.hasFocus()&&music.getState()==Sound.SOUND_PLAYING,"music retains transient focus lease");
+                        callback.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
+                        check(music.hasFocus(),"music resumes on focus gain");
+                        callback.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS);
+                        check(music.getState()==Sound.SOUND_STOPPED&&!music.hasFocus(),"permanent loss stops music");
+                    }
+                }finally{music.stop();}
                 outcome[0]="pass";
                 System.out.println("PASS: audio focus replacement, loss, stale callback and stop cleanup");
             }finally{sound.stop();other.stop();Sound.stopAll();}
